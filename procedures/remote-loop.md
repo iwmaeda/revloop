@@ -2,13 +2,14 @@
 
 Carry the work tree's changes through branch → verify → split commits → push → open a PR → trigger a
 reviewer → classify and fix its findings, and repeat until the reviewer stops returning findings.
-Every step checks whether it is already done, so an interrupted run resumes with the same command.
+Every step checks whether it is already done, so an interrupted run resumes when it is started again
+the same way.
 
-The invoking command supplies the reviewer's definition (a file of the shape
+The command or skill that started the run supplies the reviewer's definition (a file of the shape
 `schema/reviewer.schema.json` describes) and the flags, already parsed. Resolve neither here. "The
 resolved reviewer" means that definition.
 
-**One session runs this procedure: the one the command was invoked in.** "You" is that session.
+**One session runs this procedure: the one the run was started in.** "You" is that session.
 Nothing it starts inherits the role: no subagent, fork or teammate, and not even one that holds this
 whole file in its context. Seeing the next step is no licence to take it. A started session's brief
 is the whole of its instructions: it does not stage, commit, push, post, trigger, wait, merge or
@@ -43,7 +44,8 @@ report with its reason.
 
 - Work has reached a stopping point and you want it reviewed on a PR.
 - You fixed review findings and want the next round on the same PR.
-- You are resuming an interrupted loop. Re-run the same command; nothing selects a step to start at.
+- You are resuming an interrupted loop. Start it again with the same command or skill; nothing selects
+  a step to start at.
 - Not for authoring the change, or for committing without triggering a review.
 
 ## Steps

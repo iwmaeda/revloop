@@ -49,7 +49,7 @@ refute "local step 9 was cut before the Unexercised entry" "$LFIX" \
 
 # --- remote preamble ---
 expect "remote preamble names the one runner" "$RPRE" \
-  '**One session runs this procedure: the one the command was invoked in.**'
+  '**One session runs this procedure: the one the run was started in.**'
 expect "and says a started session holding the file is not it" "$RPRE" \
   'not even one that holds this whole file in its context'
 expect "and lists what that session does not do" "$RPRE" \
