@@ -18,7 +18,7 @@
     "category": "Developer Tools",
     "websiteURL": "https://github.com/iwmaeda/revloop",
     "defaultPrompt": [
-      "Use $revloop to put the current work up for review and iterate until it converges."
+      "Use $revloop-remote-codex-loop to put the current work up for review and iterate until it converges."
     ]
   }
 }
