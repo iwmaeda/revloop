@@ -30,10 +30,22 @@ cannot start one.
 
 ## Codex (preview)
 
-The skill is a router that reads `procedures/remote-loop.md` from `~/.revloop`.
-`REVLOOP_PROCEDURE` overrides that path, but only in a session whose launcher passes the variable on.
-A team can commit the same copy under the project's own `.agents/skills/`; each user still needs
-`~/.revloop` or `REVLOOP_PROCEDURE`.
+On Codex, revloop is a set of skills, one per remote command. Codex has no custom commands for it.
+
+| Claude Code                   | Codex                         |
+| ----------------------------- | ----------------------------- |
+| `/revloop:remote-codex-loop`  | `$revloop-remote-codex-loop`  |
+| `/revloop:remote-gemini-loop` | `$revloop-remote-gemini-loop` |
+| `/revloop:remote-claude-loop` | `$revloop-remote-claude-loop` |
+| `/revloop:remote-custom-loop` | `$revloop-remote-custom-loop` |
+
+Invoke a skill by name, with its flags after the name, for example
+`$revloop-remote-codex-loop --rigor thorough --merge`. Codex never starts one on its own.
+
+Each skill reads `procedures/remote-loop.md`, and `procedures/codex-host.md` for what differs on
+Codex, from the clone at `~/.revloop`. `REVLOOP_PROCEDURE` overrides that path, but only in a
+session whose launcher passes the variable on. A team can commit the same copies under the project's
+own `.agents/skills/`; each user still needs `~/.revloop` or `REVLOOP_PROCEDURE`.
 
 Only the pull-request loop is available on Codex, and it has not been run end to end there. Codex has
 no allowlist; see [Codex: approval policy and sandbox](permissions.md#codex-approval-policy-and-sandbox).
@@ -43,8 +55,11 @@ no allowlist; see [Codex: approval policy and sandbox](permissions.md#codex-appr
 ```console
 git clone https://github.com/iwmaeda/revloop.git ~/.revloop
 mkdir -p ~/.agents/skills
-cp -r ~/.revloop/.agents/skills/revloop ~/.agents/skills/
+rm -rf ~/.agents/skills/revloop
+cp -r ~/.revloop/.agents/skills/revloop-* ~/.agents/skills/
 ```
+
+`~/.agents/skills/revloop` is the single skill earlier releases installed; the `rm` line removes it.
 
 To use an existing clone, replace the `git clone` line with:
 
@@ -57,7 +72,8 @@ ln -s /path/to/your/clone ~/.revloop
 ```powershell
 git clone https://github.com/iwmaeda/revloop.git "$HOME\.revloop"
 New-Item -ItemType Directory -Force "$HOME\.agents\skills"
-Copy-Item -Recurse -Force "$HOME\.revloop\.agents\skills\revloop" "$HOME\.agents\skills"
+Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "$HOME\.agents\skills\revloop"
+Copy-Item -Recurse -Force "$HOME\.revloop\.agents\skills\revloop-*" "$HOME\.agents\skills"
 ```
 
 To use an existing clone, replace the `git clone` line with a junction, which needs no administrator
@@ -67,11 +83,22 @@ rights:
 New-Item -ItemType Junction -Path "$HOME\.revloop" -Target C:\path\to\your\clone
 ```
 
+After pulling a new release into the clone, run the copy again: the copies in `~/.agents/skills` do
+not follow the clone.
+
 ## Verify the install
+
+On Claude Code:
 
 ```console
 /revloop:remote-codex-loop
 /revloop:local-review-loop
+```
+
+On Codex, start a new session, check that `/skills` lists the four `revloop-remote-*` skills, then:
+
+```console
+$revloop-remote-codex-loop
 ```
 
 On a clean tree with no changes, each should print its resolved configuration table and stop. In the local table, read the

@@ -63,8 +63,8 @@ AI によるレビューと修正のループを、レビューが収束する�
 
 指摘を修正したラウンドの後は、ステップ 3 に戻ります。一部の指摘を許容する `minimal` と `standard`
 では、`--merge --auto` は拒否され、`--merge` は受け入れた指摘を確認するために 1 回止まります。
-無人でマージするには `--rigor thorough` を使います。利用制限などで中断した実行は、同じコマンドを
-再実行すれば再開します。
+無人でマージするには `--rigor thorough` を使います。利用制限などで中断した実行は、同じコマンドまたは
+skill を再実行すれば再開します。
 
 ### ローカル動作のループ
 
@@ -118,7 +118,9 @@ PR なしでは動かないレビュアーでは毎ラウンドの前に公開�
 
 ### Codex（プレビュー）
 
-skill を配置したら、[`docs/permissions.md`](docs/permissions.md#codex-approval-policy-and-sandbox)
+Codex ではリモート用の各コマンドが skill になっています。`/revloop:remote-codex-loop --merge` は
+`$revloop-remote-codex-loop --merge` です。ローカル用のコマンドは Claude Code 専用です。skill を
+配置したら、[`docs/permissions.md`](docs/permissions.md#codex-approval-policy-and-sandbox)
 に従ってサンドボックスにネットワークアクセスを許可してください。
 
 #### Linux
@@ -126,7 +128,8 @@ skill を配置したら、[`docs/permissions.md`](docs/permissions.md#codex-app
 ```console
 git clone https://github.com/iwmaeda/revloop.git ~/.revloop
 mkdir -p ~/.agents/skills
-cp -r ~/.revloop/.agents/skills/revloop ~/.agents/skills/
+rm -rf ~/.agents/skills/revloop
+cp -r ~/.revloop/.agents/skills/revloop-* ~/.agents/skills/
 ```
 
 既存の clone を使う場合は、`git clone` の行を `ln -s /path/to/clone ~/.revloop` に置き換えます。
@@ -136,7 +139,8 @@ cp -r ~/.revloop/.agents/skills/revloop ~/.agents/skills/
 ```powershell
 git clone https://github.com/iwmaeda/revloop.git "$HOME\.revloop"
 New-Item -ItemType Directory -Force "$HOME\.agents\skills"
-Copy-Item -Recurse -Force "$HOME\.revloop\.agents\skills\revloop" "$HOME\.agents\skills"
+Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "$HOME\.agents\skills\revloop"
+Copy-Item -Recurse -Force "$HOME\.revloop\.agents\skills\revloop-*" "$HOME\.agents\skills"
 ```
 
 既存の clone を使う場合は、`git clone` の行を
@@ -198,13 +202,13 @@ maxRounds        5                                  rigor
 
 ## 対応していないこと
 
-| 制限                                 | 内容                                                                         |
-| ------------------------------------ | ---------------------------------------------------------------------------- |
-| fork                                 | 非対応（`--no-publish` を付けたローカル実行を除く）                          |
-| ブランチ                             | 同一リポジトリの topic branch で、1 ブランチにつき open PR 1 本              |
-| マージ方式                           | merge commit のみ                                                            |
-| コメントトリガーを持たないレビュアー | リモート動作のコマンドでは非対応（例: GitHub Copilot）                       |
-| ホストとしての Codex                 | プレビュー。skill 1 つ、リモート動作のループのみで、通しで実行した実績はない |
+| 制限                                 | 内容                                                                    |
+| ------------------------------------ | ----------------------------------------------------------------------- |
+| fork                                 | 非対応（`--no-publish` を付けたローカル実行を除く）                     |
+| ブランチ                             | 同一リポジトリの topic branch で、1 ブランチにつき open PR 1 本         |
+| マージ方式                           | merge commit のみ                                                       |
+| コメントトリガーを持たないレビュアー | リモート動作のコマンドでは非対応（例: GitHub Copilot）                  |
+| ホストとしての Codex                 | プレビュー。リモート用コマンドの skill のみで、通しで実行した実績はない |
 
 ## ドキュメント
 

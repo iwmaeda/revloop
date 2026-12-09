@@ -56,8 +56,9 @@ the loop to convergence; see
 [`docs/adding-a-reviewer.md`](docs/adding-a-reviewer.md). A preset is two files:
 `reviewers/<name>.json`, the definition, validated against
 [`schema/reviewer.schema.json`](schema/reviewer.schema.json), and `reviewers/<name>.md`, the card. A
-built-in also needs a command in [`commands/`](commands/) that names the definition. The tests check
-all three.
+built-in also needs a command in [`commands/`](commands/) that names the definition. A `remote-*`
+command also needs a Codex skill, `.agents/skills/revloop-<command>/`, that states the same reviewer,
+flags and reviewer notes; `tests/skills.test.sh` compares the two. The tests check all of them.
 
 ## Commits
 

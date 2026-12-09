@@ -12,10 +12,10 @@ with `--config` uses the same format.
 
 ## Kinds
 
-| `kind`                     | Driven by               | How it is reached                                      |
-| -------------------------- | ----------------------- | ------------------------------------------------------ |
-| `github-comment` (default) | the `remote-*` commands | A trigger comment on a pull request, answered by a bot |
-| `local-command`            | the `local-*` commands  | A review command run on this machine                   |
+| `kind`                     | Driven by                                | How it is reached                                      |
+| -------------------------- | ---------------------------------------- | ------------------------------------------------------ |
+| `github-comment` (default) | the `remote-*` commands and Codex skills | A trigger comment on a pull request, answered by a bot |
+| `local-command`            | the `local-*` commands                   | A review command run on this machine                   |
 
 The fields are listed in
 [`docs/configuration.md`](../docs/configuration.md#reviewer-definitions).

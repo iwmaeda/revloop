@@ -15,9 +15,9 @@ local commands never merge, but they run one more supplied string: the review co
 you are working in, including one you just cloned. All are read under the same rules.
 
 - The procedure is never read from the repository. Each command reads it from
-  `${CLAUDE_PLUGIN_ROOT}` and otherwise aborts with `reason=procedure-unresolved`. The Codex router
-  reads `$REVLOOP_PROCEDURE`, its own relative path, or `~/.revloop`. Neither searches the working
-  tree.
+  `${CLAUDE_PLUGIN_ROOT}` and otherwise aborts with `reason=procedure-unresolved`. Each Codex skill
+  reads `$REVLOOP_PROCEDURE`, its own relative path, or `~/.revloop`, and otherwise aborts the same
+  way. Neither searches the working tree.
 - No configuration value reaches a shell fence or a jq program.
 - `--merge`, `--auto`, `--rigor` and `--config` are flags only. A repository cannot turn on merging,
   remove a confirmation, lower the review bar, or choose the reviewer. `--model` is a flag only

@@ -8,6 +8,23 @@ so a changed fence asks every user for one re-approval. See
 
 ## [Unreleased]
 
+Fences: none changed.
+
+### Added
+
+- One Codex skill per remote command: `$revloop-remote-codex-loop`, `$revloop-remote-gemini-loop`,
+  `$revloop-remote-claude-loop` and `$revloop-remote-custom-loop`, each taking its command's flags.
+  `procedures/codex-host.md` holds what all four adapt on Codex.
+
+### Changed
+
+- The procedure names what started a run as a command or a skill, not only a command.
+
+### Removed
+
+- **Breaking:** the Codex router skill `$revloop`. Remove `~/.agents/skills/revloop` and copy the
+  `revloop-*` skills in its place; see `docs/install.md`.
+
 ## [0.19.1] - 2026-11-02
 
 Fences: `wait-verdict` changed (one re-approval).
