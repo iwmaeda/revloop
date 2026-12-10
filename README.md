@@ -132,8 +132,6 @@ rm -rf ~/.agents/skills/revloop
 cp -r ~/.revloop/.agents/skills/revloop-* ~/.agents/skills/
 ```
 
-To use an existing clone, replace the `git clone` line with `ln -s /path/to/clone ~/.revloop`.
-
 #### Windows (PowerShell)
 
 ```powershell
@@ -142,9 +140,6 @@ New-Item -ItemType Directory -Force "$HOME\.agents\skills"
 Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "$HOME\.agents\skills\revloop"
 Copy-Item -Recurse -Force "$HOME\.revloop\.agents\skills\revloop-*" "$HOME\.agents\skills"
 ```
-
-To use an existing clone, replace the `git clone` line with
-`New-Item -ItemType Junction -Path "$HOME\.revloop" -Target C:\path\to\clone`.
 
 ## Configure
 
