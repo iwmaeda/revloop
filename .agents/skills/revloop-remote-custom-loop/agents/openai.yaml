@@ -1,0 +1,6 @@
+interface:
+  display_name: "revloop: remote custom loop"
+  short_description: "Review loop on a pull request with a reviewer you define"
+  default_prompt: "Use $revloop-remote-custom-loop --config <path> to put the current work up for review and iterate until it converges."
+policy:
+  allow_implicit_invocation: false

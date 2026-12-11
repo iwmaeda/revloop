@@ -6,7 +6,7 @@
 [English](README.md) ・ 日本語
 
 AI によるレビューと修正のループを、レビューが収束するまで繰り返す Claude Code プラグインです。
-ラウンド数・処理時間・トークン消費が必要以上に増えないよう、ループに歯止めを設けています。
+ラウンド数・処理時間・トークン消費が必要以上に増えないよう、ループを工夫しています。
 
 | コマンド                      | レビュアー                    | 実行場所           |
 | ----------------------------- | ----------------------------- | ------------------ |
@@ -18,7 +18,7 @@ AI によるレビューと修正のループを、レビューが収束する�
 | `/revloop:local-ecc-loop`     | ECC の `/ecc:review-pr`       | 手元のサブプロセス |
 | `/revloop:local-custom-loop`  | `--config` で指定した独自定義 | 手元のサブプロセス |
 
-リモート動作のコマンドには、レビュアーの GitHub 連携がリポジトリにインストール済みで、コメントに
+リモート動作のコマンドを実行する場合、レビュアーの GitHub 連携がリポジトリにインストール済みで、コメントに
 応答する状態が必要です。ローカル動作のコマンドはコメントを投稿せず、マージも行いません。
 
 ```console
@@ -36,7 +36,7 @@ AI によるレビューと修正のループを、レビューが収束する�
 
 | フラグ             | 対象コマンド    | 既定               | 内容                                                       |
 | ------------------ | --------------- | ------------------ | ---------------------------------------------------------- |
-| `--rigor <level>`  | すべて          | `standard`         | どこまで厳密に修正し切るか（後述）                         |
+| `--rigor <level>`  | すべて          | `standard`         | どこまで厳密に修正するか（後述）                           |
 | `--max-rounds <n>` | すべて          | `--rigor` で決まる | 収束しない場合の打ち切り                                   |
 | `--auto`           | すべて          | off                | 停止点で止まらずに進める（ローカルのレビュアー確認を除く） |
 | `--merge`          | `remote-*`      | off                | 収束後、CI の green を待ってマージする                     |
@@ -61,10 +61,10 @@ AI によるレビューと修正のループを、レビューが収束する�
 | **修正**     | 10–11    | 指摘を読んで修正し、インラインの指摘それぞれに返信する                               |
 | **完了**     | 12       | 報告する。`--merge` 指定時は CI の green を待ってマージする（2 つ目の停止点）        |
 
-指摘を修正したラウンドの後は、ステップ 3 に戻ります。一部の指摘を許容する `minimal` と `standard`
-では、`--merge --auto` は拒否され、`--merge` は受け入れた指摘を確認するために 1 回止まります。
-無人でマージするには `--rigor thorough` を使います。利用制限などで中断した実行は、同じコマンドを
-再実行すれば再開します。
+指摘を元に修正を行った場合、ステップ 3 に戻ってループを継続します。一部の指摘を許容する `minimal` と `standard`
+では、`--merge --auto` は拒否され、`--merge` オプション利用時は受け入れた指摘を確認するために 1 回中断します。
+自動でマージするには `--rigor thorough` オプションを利用します。利用制限などで中断した実行は、同じコマンドまたは
+skill を再実行することで再開できます。
 
 ### ローカル動作のループ
 
@@ -78,7 +78,7 @@ AI によるレビューと修正のループを、レビューが収束する�
 | **修正**     | 9           | 指摘を修正し、見送った指摘と受け入れた指摘は報告に記録する    |
 | **完了**     | 11          | 報告し、`--no-publish` でなければその内容を PR 本文に書き込む |
 
-PR なしでは動かないレビュアーでは毎ラウンドの前に公開し（ステップ 5）、それ以外では収束後に
+PR なしでは動かないレビュアーでは毎ラウンドの前に PR を公開し（ステップ 5）、それ以外では収束後に
 1 度だけ公開します（ステップ 10）。
 
 ## 導入
@@ -118,7 +118,10 @@ PR なしでは動かないレビュアーでは毎ラウンドの前に公開�
 
 ### Codex（プレビュー）
 
-skill を配置したら、[`docs/permissions.md`](docs/permissions.md#codex-approval-policy-and-sandbox)
+Codex ではリモート用の各コマンドが skill として定義されます。
+Claude Code における `/revloop:remote-codex-loop --merge` は Codex では `$revloop-remote-codex-loop --merge` のように実行できます。
+ローカル用のコマンドは Claude Code 専用です。skill を
+配置したら、[`docs/permissions.md`](docs/permissions.md#codex-approval-policy-and-sandbox)
 に従ってサンドボックスにネットワークアクセスを許可してください。
 
 #### Linux
@@ -126,21 +129,18 @@ skill を配置したら、[`docs/permissions.md`](docs/permissions.md#codex-app
 ```console
 git clone https://github.com/iwmaeda/revloop.git ~/.revloop
 mkdir -p ~/.agents/skills
-cp -r ~/.revloop/.agents/skills/revloop ~/.agents/skills/
+rm -rf ~/.agents/skills/revloop
+cp -r ~/.revloop/.agents/skills/revloop-* ~/.agents/skills/
 ```
-
-既存の clone を使う場合は、`git clone` の行を `ln -s /path/to/clone ~/.revloop` に置き換えます。
 
 #### Windows (PowerShell)
 
 ```powershell
 git clone https://github.com/iwmaeda/revloop.git "$HOME\.revloop"
 New-Item -ItemType Directory -Force "$HOME\.agents\skills"
-Copy-Item -Recurse -Force "$HOME\.revloop\.agents\skills\revloop" "$HOME\.agents\skills"
+Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "$HOME\.agents\skills\revloop"
+Copy-Item -Recurse -Force "$HOME\.revloop\.agents\skills\revloop-*" "$HOME\.agents\skills"
 ```
-
-既存の clone を使う場合は、`git clone` の行を
-`New-Item -ItemType Junction -Path "$HOME\.revloop" -Target C:\path\to\clone` に置き換えます。
 
 ## 設定
 
@@ -180,7 +180,7 @@ maxRounds        5                                  rigor
 | `thorough`（しっかり）     | すべて             | なし             | 10 / 5                        |
 | `exhaustive`（完璧）       | すべて             | なし             | 15 / 8                        |
 
-深刻度は、どのレビュアーでも `critical > high > medium > low` の 4 段階に揃えて扱います。深刻度を
+深刻度は、どのレビュアーでも `critical > high > medium > low` の 4 段階で考慮します。深刻度を
 出力しないレビュアーでは、`minimal` と `standard` の場合に別プロセスの採点モデルが推定します。
 収束時には、その変更が指定レベルに対して十分にレビューされたかを記録します。
 
@@ -198,13 +198,13 @@ maxRounds        5                                  rigor
 
 ## 対応していないこと
 
-| 制限                                 | 内容                                                                         |
-| ------------------------------------ | ---------------------------------------------------------------------------- |
-| fork                                 | 非対応（`--no-publish` を付けたローカル実行を除く）                          |
-| ブランチ                             | 同一リポジトリの topic branch で、1 ブランチにつき open PR 1 本              |
-| マージ方式                           | merge commit のみ                                                            |
-| コメントトリガーを持たないレビュアー | リモート動作のコマンドでは非対応（例: GitHub Copilot）                       |
-| ホストとしての Codex                 | プレビュー。skill 1 つ、リモート動作のループのみで、通しで実行した実績はない |
+| 制限                                 | 内容                                                                    |
+| ------------------------------------ | ----------------------------------------------------------------------- |
+| fork                                 | 非対応（`--no-publish` を付けたローカル実行を除く）                     |
+| ブランチ                             | 同一リポジトリの topic branch で、1 ブランチにつき open PR 1 本         |
+| マージ方式                           | merge commit のみ                                                       |
+| コメントトリガーを持たないレビュアー | リモート動作のコマンドでは非対応（例: GitHub Copilot）                  |
+| ホストとしての Codex                 | プレビュー。リモート用コマンドの skill のみで、通しで実行した実績はない |
 
 ## ドキュメント
 

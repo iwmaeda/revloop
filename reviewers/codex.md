@@ -9,7 +9,8 @@
 | `status`      | `verified`                                               |
 | `lastChecked` | 2026-10                                                  |
 
-Definition: [`codex.json`](codex.json). Driven by `/revloop:remote-codex-loop`.
+Definition: [`codex.json`](codex.json). Driven by `/revloop:remote-codex-loop`,
+and on Codex by `$revloop-remote-codex-loop`.
 
 ## Measured
 

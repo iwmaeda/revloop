@@ -1,0 +1,6 @@
+interface:
+  display_name: "revloop: remote claude loop"
+  short_description: "Review loop on a pull request with @claude review"
+  default_prompt: "Use $revloop-remote-claude-loop to put the current work up for review and iterate until it converges."
+policy:
+  allow_implicit_invocation: false

@@ -9,7 +9,8 @@
 | `status`      | `unverified`     |
 | `lastChecked` | 2026-08          |
 
-Definition: [`claude.json`](claude.json). Driven by `/revloop:remote-claude-loop`.
+Definition: [`claude.json`](claude.json). Driven by `/revloop:remote-claude-loop`,
+and on Codex by `$revloop-remote-claude-loop`.
 
 ## Measured
 

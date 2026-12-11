@@ -327,6 +327,51 @@ same "  and the rows are the rows of the whole list" "$(markers "$OID13" "$PAGES
 # --- forms: hand-written (re-post, garbled marker, quoted literal) ----------
 MFORMS="$FX/forms/issue-comments.json"
 HEAD_OID=1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b
+
+# Exercise the entire shell block, not just its jq expression. A transcription
+# error in the surrounding shell quoting otherwise never reaches the jq tests.
+marker_block=$(block round-markers)
+marker_block=${marker_block//<n>/70}
+marker_block=${marker_block//<oid>/$HEAD_OID}
+if bash -n <<< "$marker_block"; then
+  PASS=$((PASS + 1)); printf '  ok   marker shell block parses after substitution\n'
+else
+  FAIL=$((FAIL + 1)); printf '  FAIL marker shell block does not parse\n'
+fi
+if bash -n <<< "$marker_block'" 2>/dev/null; then
+  FAIL=$((FAIL + 1)); printf '  FAIL broken shell quoting passed syntax check\n'
+else
+  PASS=$((PASS + 1)); printf '  ok   broken shell quoting fails syntax check\n'
+fi
+
+marker_git() { printf 'head=1a2b3c4d oid=%s\n' "$HEAD_OID"; }
+marker_gh() {
+  [ "${MARKER_FAIL:-0}" = 0 ] || return 42
+  [ "$#" -eq 5 ] && [ "$1" = api ] && [ "$2" = --paginate ] &&
+    [ "$3" = 'repos/{owner}/{repo}/issues/70/comments?per_page=100' ] && [ "$4" = --jq ] || return 2
+  jq -c '.[0:4], .[4:]' "$MFORMS" | while IFS= read -r page; do
+    jq -r "$5" <<< "$page" || return 1
+  done
+}
+export -f marker_git marker_gh
+export HEAD_OID MFORMS
+# The extracted block invokes the two stubs through eval.
+# shellcheck disable=SC2317
+shell_output=$(git() { marker_git "$@"; }; gh() { marker_gh "$@"; }; eval "$marker_block")
+shell_rc=$?
+same "marker shell block succeeds" "$shell_rc" "0"
+same "marker shell block emits all pages" "$(printf '%s\n' "$shell_output" | tail -n +2)" \
+  "$(markers "$HEAD_OID" "$MFORMS")"
+expect "marker shell block detects a matching HEAD" "$shell_output" 'at_head=true'
+expect "marker shell block detects a different HEAD" "$shell_output" 'at_head=false'
+MARKER_FAIL=1
+export MARKER_FAIL
+# shellcheck disable=SC2317
+(git() { marker_git "$@"; }; gh() { marker_gh "$@"; }; eval "$marker_block") >/dev/null 2>&1
+shell_rc=$?
+unset MARKER_FAIL
+same "marker shell block propagates gh failure" "$shell_rc" "42"
+
 o=$(markers "$HEAD_OID" "$MFORMS")
 mrow() { printf '%s\n' "$o" | awk -v id="$1" '$2 == id' | cut -d' ' -f4-; }
 

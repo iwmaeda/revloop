@@ -64,7 +64,7 @@ A run usually takes tens of minutes, most of it waiting for the reviewer.
 After a round that fixed a finding, the loop goes back to step 3. At `minimal` and `standard`, which
 accept some findings, `--merge --auto` is refused and `--merge` stops once to confirm the accepted
 findings; use `--rigor thorough` to merge unattended. To resume an aborted run, for example after a
-rate limit, run the same command again.
+rate limit, run the same command or skill again.
 
 ### The local loop
 
@@ -118,7 +118,9 @@ the remote commands need to `.claude/settings.local.json`; the local commands ne
 
 ### Codex (preview)
 
-After placing the skill, give the sandbox network access as in
+On Codex each remote command is a skill: `/revloop:remote-codex-loop --merge` is
+`$revloop-remote-codex-loop --merge`. The local commands are Claude Code only. After placing the
+skills, give the sandbox network access as in
 [`docs/permissions.md`](docs/permissions.md#codex-approval-policy-and-sandbox).
 
 #### Linux
@@ -126,21 +128,18 @@ After placing the skill, give the sandbox network access as in
 ```console
 git clone https://github.com/iwmaeda/revloop.git ~/.revloop
 mkdir -p ~/.agents/skills
-cp -r ~/.revloop/.agents/skills/revloop ~/.agents/skills/
+rm -rf ~/.agents/skills/revloop
+cp -r ~/.revloop/.agents/skills/revloop-* ~/.agents/skills/
 ```
-
-To use an existing clone, replace the `git clone` line with `ln -s /path/to/clone ~/.revloop`.
 
 #### Windows (PowerShell)
 
 ```powershell
 git clone https://github.com/iwmaeda/revloop.git "$HOME\.revloop"
 New-Item -ItemType Directory -Force "$HOME\.agents\skills"
-Copy-Item -Recurse -Force "$HOME\.revloop\.agents\skills\revloop" "$HOME\.agents\skills"
+Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "$HOME\.agents\skills\revloop"
+Copy-Item -Recurse -Force "$HOME\.revloop\.agents\skills\revloop-*" "$HOME\.agents\skills"
 ```
-
-To use an existing clone, replace the `git clone` line with
-`New-Item -ItemType Junction -Path "$HOME\.revloop" -Target C:\path\to\clone`.
 
 ## Configure
 
@@ -205,7 +204,7 @@ own, see [`docs/adding-a-reviewer.md`](docs/adding-a-reviewer.md).
 | Branches                            | Same-repository topic branches, one open pull request per branch |
 | Merge method                        | Merge commits only                                               |
 | Reviewers without a comment trigger | The remote commands cannot drive one, for example GitHub Copilot |
-| Codex as a host                     | Preview: one skill, the remote loop only, not run end to end     |
+| Codex as a host                     | Preview: skills for the remote commands only, not run end to end |
 
 ## Documentation
 

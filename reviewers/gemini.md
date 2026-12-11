@@ -9,7 +9,8 @@
 | `status`      | `verified`                |
 | `lastChecked` | 2026-08                   |
 
-Definition: [`gemini.json`](gemini.json). Driven by `/revloop:remote-gemini-loop`.
+Definition: [`gemini.json`](gemini.json). Driven by `/revloop:remote-gemini-loop`,
+and on Codex by `$revloop-remote-gemini-loop`.
 
 ## Measured
 

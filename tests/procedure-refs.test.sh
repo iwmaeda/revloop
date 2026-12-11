@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The procedures and commands may cite a step by number. They may not cite a
 # line number or a counted position such as "the row two below".
-# Reads procedures/*.md and commands/*.md.
+# Reads procedures/*.md, commands/*.md and .agents/skills/*/SKILL.md.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=tests/lib.sh
@@ -30,13 +30,16 @@ caught() { # caught <text> -> CAUGHT | MISSED
   if printf '%s\n' "$1" | grep -qiE "$CITATION"; then echo CAUGHT; else echo MISSED; fi
 }
 
-# Every procedure and every command is scanned.
-PROCS=("$ROOT"/procedures/*.md "$ROOT"/commands/*.md)
+# Every procedure, every command and every Codex skill is scanned.
+PROCS=("$ROOT"/procedures/*.md "$ROOT"/commands/*.md "$ROOT"/.agents/skills/*/SKILL.md)
 if [ ! -f "${PROCS[0]}" ]; then
   FAIL=$((FAIL + 1)); printf '  FAIL procedures/*.md matched no file\n'
 fi
 if [ ! -f "$ROOT/commands/remote-codex-loop.md" ]; then
   FAIL=$((FAIL + 1)); printf '  FAIL commands/*.md matched no file\n'
+fi
+if [ ! -f "$ROOT/.agents/skills/revloop-remote-codex-loop/SKILL.md" ]; then
+  FAIL=$((FAIL + 1)); printf '  FAIL .agents/skills/*/SKILL.md matched no file\n'
 fi
 # Hits are prefixed with a literal the pattern cannot produce.
 for proc in "${PROCS[@]}"; do
