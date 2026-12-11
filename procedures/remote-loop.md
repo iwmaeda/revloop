@@ -31,6 +31,9 @@ a `--merge` run that accepted anything, a level with an acceptable band adds the
 list before the CI wait. `--auto` cannot suppress that one: step 1 refuses the combination. An abort
 is a stop, not a question: in either mode, report and finish.
 
+`--auto` controls these procedure confirmations only. It does not grant host permissions or bypass
+the host's sandbox, approval policy, or other stops explicitly required by this procedure.
+
 `--merge`, `--auto`, `--rigor` and the choice of reviewer have no configuration key: never read one
 from a configuration file. `--max-rounds` and `--timeout` may come from it.
 

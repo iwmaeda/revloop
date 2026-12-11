@@ -19,8 +19,9 @@ Claude Code terms map onto Codex. Where it is silent, the procedure applies as w
 ## Tools
 
 - Ignore `allowed-tools`, but stay within its scope: `git`, and `gh` calls on this repository.
-- Request scoped approval for network access before step 1. Every fetch, every push and every `gh`
-  call needs the network.
+- Fetch, push and GitHub calls need network access. Use the permissions already available to the
+  session; when they do not permit a needed call, request the scoped approval required by the host.
+  Respect the host's policy and any refusal. Do not broaden access merely because `--auto` is set.
 - Use file inspection for `Read`, patches for `Edit` and `Write`, `rg` for `Grep` and `Glob`, and
   the shell for `Bash`.
 - Run every fence the procedure fires with `run_in_background` as a foreground shell command instead,

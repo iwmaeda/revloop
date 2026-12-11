@@ -105,12 +105,14 @@ already allowed is a bug: report it with the prompt text and the rule you grante
 
 ## Codex: approval policy and sandbox
 
-Codex has no allowlist. It decides separately when to ask before running a command
-(`approval_policy`) and what a command can reach (`sandbox_mode`). Every `gh` call needs the network,
-and a `workspace-write` sandbox usually runs without it, so the trigger, the waits, the reply and the
-merge all fail until you open it.
+Codex controls approvals and sandbox access separately. `--auto` skips revloop's own confirmation
+stops; it does not grant network access or bypass the host's approval policy. GitHub calls and Git
+fetches and pushes need network access. Use the session's existing access when available, and
+request scoped approval when the host requires it. Saved command-prefix rules may reduce prompts,
+but a complex command or fence may require a separate approval.
 
-Put this in `~/.codex/config.toml`:
+Where local Codex configuration controls the sandbox, one option is to put this in
+`~/.codex/config.toml`:
 
 ```toml
 approval_policy = "on-request"
@@ -120,7 +122,9 @@ sandbox_mode = "workspace-write"
 network_access = true
 ```
 
-The same values work as flags for a single run:
+This grants network access to commands in the workspace sandbox, not just to GitHub. Managed
+environment or administrator restrictions can override local settings; check the active host's
+policy. The same values can be supplied as flags for a single CLI run where supported:
 
 | Setting                                  | Flag                     | Values                                               |
 | ---------------------------------------- | ------------------------ | ---------------------------------------------------- |
@@ -128,7 +132,8 @@ The same values work as flags for a single run:
 | `sandbox_mode`                           | `-s, --sandbox`          | `read-only`, `workspace-write`, `danger-full-access` |
 | `sandbox_workspace_write.network_access` | `-c <key>=<value>`       | `true`, `false`                                      |
 
-To be asked once per repository instead of once per command, mark the repository trusted:
+Trusting a repository allows its project configuration to be used where supported; it does not
+guarantee a single approval or override managed policy:
 
 ```toml
 [projects."/absolute/path/to/your/repo"]
@@ -139,4 +144,4 @@ Do not use `--dangerously-bypass-approvals-and-sandbox` or `danger-full-access`:
 than network access. To widen the writable set, use `--add-dir <DIR>`.
 
 These settings were read from an installed Codex build and have not been used to run the loop end to
-end. `codex --help` wins where the two disagree.
+end. Check `codex --help` and the host's current policy for the active environment.
