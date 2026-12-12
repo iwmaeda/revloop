@@ -8,6 +8,8 @@ so a changed fence asks every user for one re-approval. See
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-12
+
 Fences: none changed.
 
 ### Added
@@ -525,6 +527,7 @@ Fences: initial release.
 - Development: tool versions are pinned in `mise.toml`. Run `mise install` before
   `npm run check:all`, or the `shellcheck` and `jq` checks are skipped.
 
+[0.20.0]: https://github.com/iwmaeda/revloop/releases/tag/v0.20.0
 [0.19.1]: https://github.com/iwmaeda/revloop/releases/tag/v0.19.1
 [0.19.0]: https://github.com/iwmaeda/revloop/releases/tag/v0.19.0
 [0.18.1]: https://github.com/iwmaeda/revloop/releases/tag/v0.18.1
