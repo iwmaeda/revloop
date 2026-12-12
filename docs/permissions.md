@@ -105,30 +105,62 @@ already allowed is a bug: report it with the prompt text and the rule you grante
 
 ## Codex: approval policy and sandbox
 
-Codex controls approvals and sandbox access separately. `--auto` skips revloop's own confirmation
-stops; it does not grant network access or bypass the host's approval policy. GitHub calls and Git
-fetches and pushes need network access. Use the session's existing access when available, and
-request scoped approval when the host requires it. Saved command-prefix rules may reduce prompts,
-but a complex command or fence may require a separate approval.
+Codex runs commands in a sandbox and asks for approval when one needs more than the sandbox allows.
+In the default workspace sandbox, `gh` calls need network access, and `git fetch`, `git commit` and
+`git push` need to write to `.git`, which stays read-only even when network access is granted. So
+most steps of a run ask. `--auto` skips revloop's own confirmation stops; it does not grant access
+or answer the host's approvals.
 
-Where local Codex configuration controls the sandbox, one option is to put this in
-`~/.codex/config.toml`:
+### Auto-review
+
+Auto-review sends each approval request to a reviewer model instead of to you. The sandbox stays as
+it is; only who answers changes. It is Codex's counterpart to Claude Code's auto mode. To use it for
+revloop runs only, put this in `~/.codex/revloop.config.toml` and start Codex with
+`codex -p revloop`:
 
 ```toml
 approval_policy = "on-request"
+approvals_reviewer = "auto_review"
+```
+
+| Scope         | How                                                                |
+| ------------- | ------------------------------------------------------------------ |
+| One session   | `/permissions`, then **Approve for me**                            |
+| One launch    | `codex --approve-for-me`, which covers the first conversation only |
+| Every session | The two lines above in `~/.codex/config.toml`                      |
+
+- The reviewer's decision is a judgment, not a guarantee.
+- A denial goes back to the run. Codex ends the turn after three denials in a row, or ten in the
+  last fifty reviews of the turn. `/approve` lets one denied action run once more, and the reviewer
+  sees it again.
+- Auto-review needs an interactive approval policy. Under `approval_policy = "never"` nothing is
+  reviewed, and every command that needs more than the sandbox fails.
+
+### Network access for the sandbox
+
+Optional. With network access, `gh` calls run inside the sandbox, so they are neither approved nor
+reviewed. `git fetch`, `git commit` and `git push` still ask, for `.git`. Where local Codex
+configuration controls the sandbox, add this to the same file:
+
+```toml
 sandbox_mode = "workspace-write"
 
 [sandbox_workspace_write]
 network_access = true
 ```
 
-This grants network access to commands in the workspace sandbox, not just to GitHub. Managed
+This grants network access to every command in the workspace sandbox, not just to GitHub. Managed
 environment or administrator restrictions can override local settings; check the active host's
-policy. The same values can be supplied as flags for a single CLI run where supported:
+policy.
+
+### Flags and trust
+
+The same settings can be supplied as flags for a single CLI run where supported:
 
 | Setting                                  | Flag                     | Values                                               |
 | ---------------------------------------- | ------------------------ | ---------------------------------------------------- |
-| `approval_policy`                        | `-a, --ask-for-approval` | `untrusted`, `on-request`, `never`                   |
+| `approval_policy`                        | `-a, --ask-for-approval` | `on-request`, `never`                                |
+| `approvals_reviewer`                     | `--approve-for-me`       | `user`, `auto_review`                                |
 | `sandbox_mode`                           | `-s, --sandbox`          | `read-only`, `workspace-write`, `danger-full-access` |
 | `sandbox_workspace_write.network_access` | `-c <key>=<value>`       | `true`, `false`                                      |
 
@@ -140,8 +172,23 @@ guarantee a single approval or override managed policy:
 trust_level = "trusted"
 ```
 
-Do not use `--dangerously-bypass-approvals-and-sandbox` or `danger-full-access`: both remove far more
-than network access. To widen the writable set, use `--add-dir <DIR>`.
+### Command-prefix rules
 
-These settings were read from an installed Codex build and have not been used to run the loop end to
-end. Check `codex --help` and the host's current policy for the active environment.
+When you approve a command and choose not to be asked again, Codex saves a prefix rule in
+`~/.codex/rules/default.rules`, and a matching command then runs outside the sandbox without asking.
+A rule matches whole arguments from the start of the command. A rule for
+`gh api repos/{owner}/{repo}/pulls/70` covers that pull request only, and a rule for `gh api`
+covers every repository and method your token can reach. A script with redirection, `$(...)`, a
+variable or several lines, such as a fence, is matched as a whole. Prefer auto-review to a broad
+rule.
+
+### What not to do
+
+- Do not use `--dangerously-bypass-approvals-and-sandbox` or `danger-full-access`: both remove far
+  more than network access.
+- Do not make `.git` writable in the sandbox, through `writable_roots` or a permission profile. A
+  command in the sandbox could then write a hook or `.git/config` that git later runs outside it.
+  To widen the writable set for other paths, use `--add-dir <DIR>`.
+
+These settings were checked against Codex CLI 0.177.1. Check `codex --help` and the host's current
+policy for the build you run.
