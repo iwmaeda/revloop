@@ -19,6 +19,8 @@ Fences: none changed.
 ### Changed
 
 - The procedure names what started a run as a command or a skill, not only a command.
+- `docs/permissions.md` shows how to hand Codex's approvals to auto-review, so a run on Codex need
+  not ask you at each GitHub call or Git write. It no longer lists `untrusted`, which Codex rejects.
 
 ### Removed
 

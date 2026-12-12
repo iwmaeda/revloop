@@ -122,7 +122,7 @@ Codex ではリモート用の各コマンドが skill として定義されま�
 Claude Code における `/revloop:remote-codex-loop --merge` は Codex では `$revloop-remote-codex-loop --merge` のように実行できます。
 ローカル用のコマンドは Claude Code 専用です。skill を
 配置したら、[`docs/permissions.md`](docs/permissions.md#codex-approval-policy-and-sandbox)
-に従ってサンドボックスにネットワークアクセスを許可してください。
+に従って承認を auto-review に任せてください。
 
 #### Linux
 

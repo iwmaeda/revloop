@@ -120,7 +120,7 @@ the remote commands need to `.claude/settings.local.json`; the local commands ne
 
 On Codex each remote command is a skill: `/revloop:remote-codex-loop --merge` is
 `$revloop-remote-codex-loop --merge`. The local commands are Claude Code only. After placing the
-skills, give the sandbox network access as in
+skills, hand Codex's approvals to auto-review as in
 [`docs/permissions.md`](docs/permissions.md#codex-approval-policy-and-sandbox).
 
 #### Linux
