@@ -190,6 +190,15 @@ same "and --ignored shows it left the checkout"           "$(git -C "$I" status 
 OUT=$(create "$I" feat/i new i)
 git -C "$I/.revloop/worktrees/revloop-wt-i" stash apply -q "$(git -C "$I" stash list -1 --format=%H)"
 same "and the worktree holds it"                          "$(cat "$I/.revloop/worktrees/revloop-wt-i/node_modules/kept.js")" "forced"
+WI="$I/.revloop/worktrees/revloop-wt-i"
+same "check-ignore names it as ignored once unstaged"     "$(git -C "$I" check-ignore --no-index -- node_modules/kept.js)" "node_modules/kept.js"
+same "applied, it is invisible to the plain status"       "$(git -C "$WI" status --porcelain -uall)" ""
+git -C "$WI" add node_modules/kept.js 2>/dev/null; RC=$?
+same "and a plain git add refuses it"                     "$RC" "1"
+git -C "$WI" add -f -- node_modules/kept.js
+same "staged again with -f, the status shows it"          "$(git -C "$WI" status --porcelain -uall)" "A  node_modules/kept.js"
+git -C "$WI" stash push -q --include-untracked -m "revloop:feat/i leftover"
+same "and step 12's leftover push keeps it"               "$(git -C "$I" stash show --name-only 'stash@{0}')" "node_modules/kept.js"
 
 # --- the fence and a work worktree -------------------------------------------
 # The block records nothing, so the checkout's fence names a dirty work

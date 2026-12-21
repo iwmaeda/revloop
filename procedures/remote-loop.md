@@ -249,6 +249,8 @@ report with its reason.
       rename, and leave every other path where it is. An untracked `.revloop.json` is owned only
       when the request is to add it. If `git diff --cached --name-only` prints a path not named,
       abort with `reason=staged-unowned` and print those paths: they would travel with the change.
+      Note the named paths `git check-ignore --no-index -- <path> [<path>...]` prints: the ignored
+      ones, such as an addition staged with `git add -f`. Substep 5 stages them again.
    2. If any path is named, unstage the named ones, move them into a stash entry and check the move:
 
       ```bash
@@ -270,18 +272,20 @@ report with its reason.
       `.revloop/.gitignore` when it is missing. Then create the worktree with the block below. `F` is
       `new` for a branch this step names and `existing` for the branch step 1 found. If it fails,
       recover with `reason=worktree-refused`.
-   5. Carry the change, if substep 2 made an entry, and drop the entry by its id once the apply
-      exits `0`:
+   5. Carry the change, if substep 2 made an entry, stage the ignored paths again, and drop the
+      entry by its id once both exit `0`:
 
       ```bash
-      git -C "<wt>" stash apply <id>   # the drop below runs only when this exits 0
+      git -C "<wt>" stash apply <id>   # the drop below runs only when this and the add exit 0
+      git -C "<wt>" add -f -- <ignored-path> [<ignored-path>...]   # only the paths substep 1 noted
       k=$(git stash list --format='%gd %H' | awk -v id='<id>' '$2 == id { print $1 }') && [ -n "$k" ] && git stash drop "$k"
       ```
 
-      If the apply fails, it may have applied part of the entry, so neither drop nor recover: abort
-      with `reason=carry-failed` and keep the entry, the worktree and the branch. Report the entry's
-      id and message, that it holds the whole change, and the worktree's path and
-      `git status --porcelain -uall`. Give no command.
+      Staged again, an ignored addition shows in every later status, so step 3 reads it, step 4
+      commits it and step 12's leftover push keeps it. If the apply or that add fails, the change
+      may be partly applied, so neither drop nor recover: abort with `reason=carry-failed` and keep
+      the entry, the worktree and the branch. Report the entry's id and message, that it holds the
+      whole change, and the worktree's path and `git status --porcelain -uall`. Give no command.
 
    6. `cd` into the worktree. Every later step runs there until step 12 leaves it. Before a write,
       check `git rev-parse --show-toplevel` if the call may have started elsewhere. Run each `setup`
@@ -290,8 +294,9 @@ report with its reason.
    To recover, undo what substeps 3 to 5 did, from the invoking checkout: remove a worktree the
    block made with `git worktree remove`, never `--force`; delete a branch it created with
    `git branch -d`; switch back to a branch substep 3 released; then, if substep 2 made an entry,
-   `git stash apply <id>` and drop it as substep 5 does. Then abort with the reason. If any of these
-   fails, stop there and report the entry, the worktree and the branch as they are, with no command.
+   `git stash apply <id>`, stage the noted ignored paths again with `git add -f`, and drop the entry
+   as substep 5 does. Then abort with the reason. If any of these fails, stop there and report the
+   entry, the worktree and the branch as they are, with no command.
 
    A worktree under `.revloop/worktrees/` that this run did not make is another run's, running or
    interrupted. Never remove it. When the block refuses its path, or git refuses a branch it holds,
@@ -439,6 +444,7 @@ report with its reason.
 
    ```bash
    git add <path> [<path>...]              # name every path; never -A, never a bare directory
+   git add -f -- <ignored-path>            # only a path step 2 noted as ignored; a plain add refuses it
    git commit -F <scratch>/message.txt     # the message is a file, so no shell quoting mangles it
    ```
 
