@@ -444,7 +444,7 @@ entry point.
       before-review placement has pushed if the abort came after step 5 ran.
     - After the removal, name the work worktree, what its removal printed, any leftover entry kept,
       and where the invoking checkout is now. An unpushed branch is still there: give
-      `git switch <branch>`.
+      `git switch <branch>` when the worktree was removed, and the worktree's path when it stays.
     - End with the `RUN=` line [`remote-loop.md`](remote-loop.md) step 12 gives, without `merge=`.
       Nothing follows it.
 
