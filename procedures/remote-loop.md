@@ -16,6 +16,10 @@ is the whole of its instructions: it does not stage, commit, push, post, trigger
 sweep unless the brief says so in those words, and when its task is done it reports and stops.
 **Step 10 says what handing off an edit owes**.
 
+**A run with `--parallel <n>` takes no step after step 1 itself.** [`parallel.md`](parallel.md)
+starts each pull request's loop as a run of its own, the same command in that pull request's
+worktree, and that run's session is its one runner.
+
 The flags this procedure acts on:
 
 | Flag               | Effect                                                           |
@@ -26,6 +30,7 @@ The flags this procedure acts on:
 | `--max-rounds <n>` | Abort if the loop has not converged within this many rounds      |
 | `--timeout <dur>`  | Cumulative wait cap for one trigger; a round fires at most two   |
 | `--no-worktree`    | Run in the invoking checkout instead of a work worktree          |
+| `--parallel <n>`   | Run the loop on up to n open pull requests at once               |
 
 The stop points are the commit-split proposal and just before merging; `--auto` suppresses both. On
 a `--merge` run that accepted anything, a level with an acceptable band adds the accepted-findings
@@ -35,8 +40,9 @@ is a stop, not a question: in either mode, report and finish.
 `--auto` controls these procedure confirmations only. It does not grant host permissions or bypass
 the host's sandbox, approval policy, or other stops explicitly required by this procedure.
 
-`--merge`, `--auto`, `--rigor`, `--no-worktree` and the choice of reviewer have no configuration
-key: never read one from a configuration file. `--max-rounds` and `--timeout` may come from it.
+`--merge`, `--auto`, `--rigor`, `--no-worktree`, `--parallel` and the choice of reviewer have no
+configuration key: never read one from a configuration file. `--max-rounds` and `--timeout` may
+come from it.
 
 Read [`rigor-levels.md`](rigor-levels.md) before step 1; it specifies `--rigor <level>`. The default
 level is `standard`. An accepted finding is still fetched, classified, replied to, and listed in the
@@ -150,7 +156,7 @@ report with its reason.
    Print a resolved-configuration table with a `source` column whose value is one of `flag` /
    `config` / `detected` / `rigor` / `builtin`, covering at least: reviewer, base branch, verify
    commands, setup commands, branch prefixes, commit style, max rounds, timeout, merge, rigor,
-   severity source, worktree.
+   severity source, worktree, parallel.
 
    - The `rigor` and `severity source` rows may only read `flag` or `builtin`.
    - Give the reviewer row as `<name> (<status>)`, and as `<name> (<status>, <expectedLatency>)`
@@ -164,6 +170,8 @@ report with its reason.
      these commands in a new work worktree, before any verify there.
    - The `worktree` row reads the path step 2 creates, `.revloop/worktrees/revloop-wt-<slug>`
      (`builtin`), `in place (--no-worktree)` (`flag`) or `in place (linked worktree)` (`detected`).
+     Under `--parallel` it reads `.revloop/worktrees/revloop-wt-pr-<n>`, one per pull request.
+   - The `parallel` row reads `<n>` (`flag`) or `off` (`builtin`).
    - Only the `max rounds` row can read `rigor`, and it does when neither the flag nor
      `defaults.maxRounds` answered. Then, and only then, print one line under the table naming the
      key that pins it.
@@ -199,7 +207,7 @@ report with its reason.
      `reason=worktree-root-unavailable`, print what it printed, and name `--no-worktree`.
    - If branch protection returned 404, say so in the report.
    - If no verify commands were configured or detected, ask before continuing, and record "no
-     verification ran" in the final report. With `--merge`, abort instead.
+     verification ran" in the final report. With `--merge` or `--parallel`, abort instead.
    - If the resolved reviewer's `kind` is `local-command`, abort with
      `reason=not-a-github-reviewer` and name the commands that drive it, the `local-*` ones. Check
      this before the `trigger` check.
@@ -221,6 +229,10 @@ report with its reason.
    - If the level has an acceptable band and `--merge` and `--auto` are both present, abort with
      `reason=unreviewed-accept-merge`. The default level has a band, so this fires with no level
      typed. Dropping `--auto`, or `--rigor thorough`, clears it.
+   - With `--parallel <n>`, abort with `reason=bad-parallel` unless `n` is a whole number from 2 to
+     5; with `reason=parallel-needs-worktree` when `--no-worktree` is present or this checkout is a
+     linked worktree; and with `reason=no-claude-cli` when `claude --version` fails. Otherwise,
+     after the table, follow [`parallel.md`](parallel.md). This session runs none of steps 2 to 12.
 
 2. Cut the topic branch, then move the run into a work worktree (**never commit on the base
    branch**). Name a new branch from the prefixes in the resolved configuration.
@@ -1590,6 +1602,8 @@ These are load-bearing. Each rule here holds across steps, or is stated by no si
   only the REST calls the steps give. There is no feature detection: newer versions take the same
   path.
 - Shell state does not survive between Bash calls. A variable set in one call is empty in the next.
+- A `git fetch` that fails because a ref is locked is retried once, a few seconds later. Sibling
+  worktrees share the refs.
 - One working tree runs one loop. Two loops in one checkout is not a configuration this procedure
   survives. A work worktree is its run's working tree from step 2 to step 12, and the invoking
   checkout runs no other loop meanwhile.
@@ -1685,6 +1699,7 @@ trigger's own second, and the one-runner rule.
   `git worktree remove`, the apply back, and the pull and branch deletion after a merge.
 - The main worktree's `.revloop/`, read and written from a linked worktree.
 - The `RUN=` line, read by another session.
+- Step 1's `--parallel` judgments, and everything [`parallel.md`](parallel.md) lists as its own.
 - Step 12's sweep, from a loop: a path recorded, retired and re-used; loops in separate checkouts
   finishing together; `WORKTREE=stuck`; `reason=inside-worktree`, which a linked checkout named in
   the `revloop-wt-` family also prints with no record or an unreadable ledger.

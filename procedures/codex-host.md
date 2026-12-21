@@ -15,6 +15,7 @@ Claude Code terms map onto Codex. Where it is silent, the procedure applies as w
   review. If one cannot be read when a step first needs it, abort and name it.
 - An abort that names a `local-*` command names a Claude Code command. Codex has no skill for the
   local loop.
+- `--parallel` is not available on Codex. Abort with `reason=parallel-unsupported-host` in step 1.
 
 ## Tools
 

@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Pins the rules of procedures/parallel.md that keep a parallel run safe, and
+# runs its two stock-taking jq programs against recorded REST payloads.
+# Needs a jq binary, pinned in mise.toml, for the second half.
+# Literal backticks are the text under test, not expansions.
+# shellcheck disable=SC2016
+set -uo pipefail
+# shellcheck source=tests/lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+echo "parallel:"
+
+P="$ROOT/procedures/parallel.md"
+R="$ROOT/procedures/remote-loop.md"
+if [ ! -f "$P" ]; then
+  FAIL=$((FAIL + 1)); printf '  FAIL procedures/parallel.md is missing\n'
+  summary "parallel"; exit 1
+fi
+# The prose wraps at 100 columns and expect matches within a line.
+FLAT=$(tr '\n' ' ' < "$P" | tr -s ' ')
+
+# --- who does what ---
+expect "the parent runs no loop"                 "$FLAT" '**This session runs no loop.**'
+expect "each child is a run of its own"          "$FLAT" 'Each child is a run of its own'
+expect "children never get the merge"            "$FLAT" 'Never pass `--merge`, `--parallel` or `--no-worktree`'
+expect "children run unattended"                 "$FLAT" 'the children run with `--auto`'
+expect "the parent checks a child's claim"       "$FLAT" '`child-claim-mismatch`'
+expect "merges go one at a time, oldest first"   "$FLAT" 'in ascending number, one at a time'
+expect "a moved base is checked before a merge"  "$FLAT" 'git merge-base --is-ancestor "origin/<base>" "<head>"'
+expect "an overlap with the moved base skips"    "$FLAT" '`base-overlap`'
+expect "a red merge result skips"                "$FLAT" '`merge-result-red`'
+expect "a failed merge stops the merging"        "$FLAT" 'On `MERGE=failed`, stop merging and never re-fire the PUT'
+expect "every worktree is removed on any ending" "$FLAT" 'on every ending from step 5 on'
+expect "a running child is stopped first"        "$FLAT" "stop that child's background task first"
+refute "the procedure never deletes by force"    "$FLAT" 'git branch -D'
+refute "nor removes a worktree by force"         "$FLAT" 'worktree remove --force'
+expect "it never removes another run's worktree" "$FLAT" 'Never remove one here.'
+expect "an untracked config file stops it"       "$FLAT" '`reason=config-untracked`'
+expect "the marks are read after the CI wait"    "$FLAT" "its \`wait-ci\` fence, its step 9 active-marks read with the pull request's \`opened=\`, and its \`merge\` fence"
+expect "the merge stop shows each child's report" "$FLAT" "show its child's report"
+expect "a child's ledger is swept before removal" "$FLAT" 'revloop/worktrees.txt`, run the `worktree-teardown` fence'
+expect "a child gets --config as an absolute path" "$FLAT" 'add it as an absolute path into this checkout'
+
+# --- the exclusions ---
+for r in fork-head draft stacked not-yours checked-out conflicts mergeability-unknown local-diverged 'overlaps #<m>' next-run; do
+  expect "the table excludes as $r" "$(grep -E '^ *\| `' "$P")" "| \`$r\`"
+done
+
+# --- the wiring in remote-loop.md ---
+RFLAT=$(tr '\n' ' ' < "$R" | tr -s ' ')
+expect "step 1 routes to parallel.md"            "$RFLAT" 'after the table, follow [`parallel.md`](parallel.md)'
+expect "and caps n"                              "$RFLAT" '`reason=bad-parallel` unless `n` is a whole number from 2 to 5'
+expect "and needs a worktree"                    "$RFLAT" '`reason=parallel-needs-worktree`'
+expect "the preamble names the parent's limit"   "$RFLAT" '**A run with `--parallel <n>` takes no step after step 1 itself.**'
+expect "Codex refuses the flag" "$(cat "$ROOT/procedures/codex-host.md")" 'reason=parallel-unsupported-host'
+
+# --- the stock-taking programs ---
+if ! command -v jq >/dev/null 2>&1; then
+  echo "  note jq not installed; the stock-taking programs are not exercised here."
+  summary "parallel"; exit $?
+fi
+FX="$ROOT/tests/fixtures/parallel"
+PULLS=$(grep -F -- "--jq '.[]|\"\\(.number) draft=" "$P" | sed -E "s/^[^']*'(.*)'[[:space:]]*\$/\\1/")
+FILES=$(grep -F -- "--jq '.[]|.filename" "$P" | sed -E "s/^.*--jq '(.*)'[[:space:]]*\$/\\1/")
+expect "the pull-request program is lifted" "$PULLS" '.number'
+expect "the files program is lifted"        "$FILES" '.filename'
+
+o=$(jq -r "$PULLS" < "$FX/pulls.json")
+expect "a row carries every key"      "$o" "12 draft=false repo=o/r base=main author=me oid=1111111111111111111111111111111111111111 ref=feat/a"
+expect "a draft says so"              "$o" "13 draft=true"
+expect "a deleted head repo reads -"  "$o" "14 draft=false repo=- base=feat/a author=someone"
+expect "one row per pull request"     "$(printf '%s\n' "$o" | grep -c .)" "3"
+
+o=$(jq -r "$FILES" < "$FX/files.json")
+expect "a changed file is listed"            "$o" "docs/a.md"
+expect "a rename lists the new name"         "$o" "docs/new-name.md"
+expect "and the old one, which can overlap"  "$o" "docs/old-name.md"
+expect "nothing else"                        "$(printf '%s\n' "$o" | grep -c .)" "3"
+
+summary "parallel"

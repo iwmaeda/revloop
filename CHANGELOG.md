@@ -20,6 +20,10 @@ Fences: none changed.
 - `project.setup`: commands run once in a new work worktree before verify.
 - The report of every loop run ends with one `RUN=` line: the result, the pull request, HEAD and the
   round count.
+- `--parallel <n>` on the `remote-*` commands runs the loop on up to `n` open pull requests at once,
+  one `claude -p` child run per work worktree. With `--merge`, the session that started the run
+  merges the converged ones one at a time, checking the base branch before each. Not available on
+  Codex. See `procedures/parallel.md`.
 
 ### Changed
 

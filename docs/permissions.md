@@ -85,6 +85,7 @@ grader's command line before anything runs.
 | A worktree creation, in step 3    | Every time, including under `--auto` | The procedure. It carries a path     |
 | A work worktree, in step 2        | Every run, including under `--auto`  | The procedure. It carries a branch   |
 | A setup command                   | Every work worktree                  | The configuration file               |
+| A child run, under `--parallel`   | Each pull request                    | The procedure. It carries a path     |
 | A move of an old name, in step 1  | Once in a checkout                   | The procedure. `mv`, `cat` and `rm`  |
 
 - A reviewer with `invoke: "skill"` has no command string to match, so there is no prompt. Step 1
@@ -101,6 +102,11 @@ grader's command line before anything runs.
   See [`SECURITY.md`](../SECURITY.md#repository-supplied-configuration-is-untrusted).
 - The model name, the value of `--model` or the built-in `sonnet`, is the only value interpolated
   into a command line. It must match `^[A-Za-z0-9][A-Za-z0-9._:-]*$`.
+
+Under `--parallel`, each child is a `claude -p` session started with `--permission-mode auto`. It
+inherits none of your session's grants and cannot answer a prompt, so a call auto mode refuses ends
+that child's run. Where auto mode is not available, grant the rules above and every fence in your
+settings before using `--parallel`.
 
 There are four fences: `wait-verdict`, `worktree-teardown`, `wait-ci` and `merge`. Editing one costs
 every user a re-approval; the protocol is in
