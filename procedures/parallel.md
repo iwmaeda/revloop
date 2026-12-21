@@ -133,48 +133,42 @@ The flags are the run's, parsed and checked by step 1. `--merge` and `--auto` ac
 
    For each pull request:
 
-   1. Read where the base branch is now:
+   1. Ask GitHub whether the head holds the base branch as it is now:
 
       ```bash
-      git fetch
-      git merge-base --is-ancestor "origin/<base>" "<head>"     # 0: the head holds the base
+      gh api "repos/{owner}/{repo}/compare/<base>...<head>" --jq '"behind=\(.behind_by)"'
       ```
 
-   2. Exit `0` goes to 3. Exit `1` means the base has moved past the head; any other exit skips the
-      pull request as `base-unknown`. When the base has moved, compare what each side changed since
-      their merge base:
+   2. `behind=0` goes to 3. A failed read skips the pull request as `base-unknown`. Otherwise the
+      base has moved past the head: compare what each side changed since their merge base.
 
       ```bash
-      git diff --name-only "$(git merge-base "origin/<base>" "<head>")" "origin/<base>"
-      git diff --name-only "$(git merge-base "origin/<base>" "<head>")" "<head>"
+      export GIT_NO_REPLACE_OBJECTS=1                 # in the same call as the reads below
+      git fetch -q origin "+refs/heads/<base>:refs/remotes/origin/<base>"
+      git diff --name-only "$(git merge-base refs/remotes/origin/<base> "<head>")" refs/remotes/origin/<base>
+      git diff --name-only "$(git merge-base refs/remotes/origin/<base> "<head>")" "<head>"
       ```
 
-      If a file is on both lists, skip the pull request as `base-overlap`. Otherwise build the
-      merge in a worktree `<mt>` made at `<head>` with step 3's block of
-      [`remote-loop.md`](remote-loop.md), run with `<wt>` as the working directory so that `<wt>`'s
-      own ledger records it. Run the merge with the strategy and settings that
-      [`remote-loop.md`](remote-loop.md) step 5's base check pins, in one call:
-
-      <!-- revloop:block id=merge-build -->
+      If a file is on both lists, skip the pull request as `base-overlap`. Otherwise verify the
+      merge GitHub built, never one built here: local configuration and attributes can change a
+      local merge's tree. Read GitHub's test merge and the base branch's tip, and fetch the merge:
 
       ```bash
-      b=
-      export GIT_CONFIG_COUNT=8 \
-        GIT_CONFIG_KEY_0="branch.$b.mergeOptions" GIT_CONFIG_VALUE_0= \
-        GIT_CONFIG_KEY_1=merge.default GIT_CONFIG_VALUE_1=text \
-        GIT_CONFIG_KEY_2=core.attributesFile GIT_CONFIG_VALUE_2=/dev/null \
-        GIT_CONFIG_KEY_3=merge.renormalize GIT_CONFIG_VALUE_3=false \
-        GIT_CONFIG_KEY_4=merge.directoryRenames GIT_CONFIG_VALUE_4=conflict \
-        GIT_CONFIG_KEY_5=merge.renames GIT_CONFIG_VALUE_5=true \
-        GIT_CONFIG_KEY_6=merge.renameLimit GIT_CONFIG_VALUE_6=7000 \
-        GIT_CONFIG_KEY_7=rerere.autoUpdate GIT_CONFIG_VALUE_7=false
-      git -C "<mt>" merge -s ort --no-ff --no-edit "origin/<base>"
+      gh api "repos/{owner}/{repo}/pulls/<pr>" --jq '"mergeable=\(.mergeable) merge=\(.merge_commit_sha)"'
+      gh api "repos/{owner}/{repo}/git/ref/heads/<base>" --jq '"base_oid=\(.object.sha)"'
+      export GIT_NO_REPLACE_OBJECTS=1                 # in the same call as the two lines below
+      git fetch -q origin "refs/pull/<pr>/merge"
+      git rev-parse FETCH_HEAD FETCH_HEAD^1 FETCH_HEAD^2
       ```
 
-      Then run the `setup` and verify commands in `<mt>`. Skip as `base-conflict` if the merge
-      stops, or `merge-result-red` if a command fails. Then `git worktree remove "<mt>"`; step 9's fence
-      removes it if that refuses. Nothing from it is pushed. A later run of the command on a pull
-      request skipped as `base-conflict` resolves the conflict.
+      `mergeable=false` skips the pull request as `base-conflict`; a later run of the command on it
+      resolves the conflict. Go on only when the three ids are `merge=`, `base_oid=` and `<head>`,
+      in that order. Otherwise read all of it once more a few seconds later, and skip as
+      `merge-ref-stale` if it still differs. Then make a worktree `<mt>` at `merge=` with step 3's
+      block of [`remote-loop.md`](remote-loop.md), run with `<wt>` as the working directory so that
+      `<wt>`'s own ledger records it, and run the `setup` and verify commands in `<mt>`. Skip as
+      `merge-result-red` if a command fails. Then `git worktree remove "<mt>"`; step 9's fence
+      removes it if that refuses. Nothing from it is pushed.
 
    3. `cd "<wt>"`, then run, in this order and as [`remote-loop.md`](remote-loop.md) step 12 fires
       them, its `wait-ci` fence, its step 9 active-marks read with the pull request's `opened=`, its
@@ -239,6 +233,7 @@ field note under the rules of [`remote-loop.md`](remote-loop.md).
 - **Step 7's checks of a child's claim.** Never failed. They do not re-read the verdict.
 - **A child that resolves a conflict with the base.** No conflicting pull request has been taken.
 - **Step 8's merge built over a moved base.** Does not fail closed: verify may pass a broken merge.
+- **Step 8's fetch of GitHub's test merge, and `merge-ref-stale`.** Fails closed.
 - **Step 8's serial merges, and `MERGE=failed` between them.**
 - **Step 9 after a child was stopped mid-run.**
 - **Concurrent fetches in sibling worktrees.**

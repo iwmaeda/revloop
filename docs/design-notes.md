@@ -177,8 +177,8 @@ of the same command, started with `claude -p` in that pull request's worktree.
 - Pull requests that change the same file never run side by side: their fixes and their merges
   would meet.
 - Merges are serial and in the parent. After one merges, the next one's CI ran against an older
-  base. Disjoint files and a local build of the merge result, run through `verify`, stand in for a
-  fresh CI run and review; a conflict that `verify` cannot see still reaches the base branch.
+  base. Disjoint files and GitHub's own test merge, run through `verify`, stand in for a fresh CI
+  run and review; a conflict that `verify` cannot see still reaches the base branch.
 
 ## Conflicts with the target branch
 
@@ -190,10 +190,11 @@ shows the resolution and stops before committing it.
 - Merge, never rebase: a rebase needs a force push, which the loop never makes.
 - A target that moved but merges cleanly is left alone. A merge commit opens a review round, which
   counts against `--max-rounds`.
-- The check is a trial merge in the run's working tree, undone when it is clean. It pins the
-  strategy and the merge settings to git's defaults, so local configuration cannot resolve a
-  conflict GitHub still sees. A `merge` attribute cannot be pinned; the convergence gate reads
-  GitHub's mergeability to catch it.
+- The check is a trial merge in the run's working tree, undone when it is clean. It fetches the
+  target by an explicit refspec, ignores replacement refs, and pins the strategy and the merge
+  settings to git's defaults. A `merge` attribute cannot be pinned, so GitHub's mergeability
+  decides whenever it describes HEAD, in either direction.
+- `--parallel` verifies GitHub's own test merge before merging, never a merge built locally.
 - The check at the gate keeps a run from converging on a pull request that cannot merge. A conflict
   that appears during the CI wait stops the run before the merge fence, and the next run resolves
   it.

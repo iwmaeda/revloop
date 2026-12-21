@@ -498,7 +498,8 @@ report with its reason.
    ```bash
    T='<target>'
    b=$(git branch --show-current)
-   export GIT_CONFIG_COUNT=8 \
+   R="refs/remotes/origin/$T"
+   export GIT_NO_REPLACE_OBJECTS=1 GIT_CONFIG_COUNT=8 \
      GIT_CONFIG_KEY_0="branch.$b.mergeOptions" GIT_CONFIG_VALUE_0= \
      GIT_CONFIG_KEY_1=merge.default GIT_CONFIG_VALUE_1=text \
      GIT_CONFIG_KEY_2=core.attributesFile GIT_CONFIG_VALUE_2=/dev/null \
@@ -510,15 +511,16 @@ report with its reason.
    if ! case $T in ''|-*|*..*|*[!A-Za-z0-9._/-]*) false ;; *) true ;; esac; then echo "BASE=error reason=bad-target"
    elif [ -z "$b" ]; then echo "BASE=error reason=no-branch"
    elif git rev-parse -q --verify MERGE_HEAD >/dev/null; then echo "BASE=error reason=merge-in-progress"
-   elif ! git fetch -q origin; then echo "BASE=error reason=fetch"
+   elif ! git fetch -q origin "+refs/heads/$T:$R"; then echo "BASE=error reason=fetch"
    else
-     git merge-base --is-ancestor "origin/$T" HEAD; a=$?
+     git merge-base --is-ancestor "$R" HEAD; a=$?
      if [ "$a" -eq 0 ]; then echo "BASE=current target=origin/$T"
      elif [ "$a" -ne 1 ]; then echo "BASE=error reason=ancestry rc=$a"
      else
-       o=$(git merge -s ort --no-commit --no-ff "origin/$T" 2>&1)
+       o=$(git merge -s ort --no-commit --no-ff "$R" 2>&1)
        if ! git rev-parse -q --verify MERGE_HEAD >/dev/null; then printf '%s\n' "$o"; echo "BASE=refused target=origin/$T"
-       elif u=$(git diff --name-only --diff-filter=U) && [ -n "$u" ]; then printf '%s\n' "$u"; echo "BASE=conflict target=origin/$T paths=$(printf '%s\n' "$u" | grep -c .)"
+       elif ! u=$(git ls-files -u); then git merge --abort; echo "BASE=error reason=probe"
+       elif [ -n "$u" ]; then u=$(printf '%s\n' "$u" | cut -f2- | sort -u); printf '%s\n' "$u"; echo "BASE=conflict target=origin/$T paths=$(printf '%s\n' "$u" | grep -c .)"
        elif git merge --abort; then echo "BASE=clean target=origin/$T"
        else echo "BASE=error reason=abort-failed"; fi
      fi
@@ -535,12 +537,20 @@ report with its reason.
 
    Say in the report that the target moved and was not merged when the check printed `BASE=clean`.
 
-   The block pins the trial merge to git's defaults: strategy `ort`, and the eight settings it
-   exports, which override the repository's own. A recorded rerere resolution stays out of the
-   index, so its path still reads as a conflict. Git before 2.33 has no `ort` and reads
+   The block fetches the target by an explicit refspec, names it by its full ref, ignores
+   replacement refs, and pins the trial merge to git's defaults: strategy `ort`, and the eight
+   settings it exports, which override the repository's own. A recorded rerere resolution stays out
+   of the index, so its path still reads as a conflict. Git before 2.33 has no `ort` and reads
    `BASE=refused`.
-   A `merge` attribute in `.gitattributes` or `.git/info/attributes` cannot be pinned and can read
-   `BASE=clean` over a conflict: step 11's gate reads GitHub's mergeability for that reason.
+
+   GitHub's mergeability decides whenever it describes HEAD. A `merge` attribute in
+   `.gitattributes` or `.git/info/attributes` cannot be pinned and can turn the local answer either
+   way, so on `BASE=conflict` with the pull request open and its `pr_head=` equal to HEAD, read
+   step 12's mergeability before resolving. `mergeable=true` makes the conflict local only: run
+   `git merge --abort`, check that `MERGE_HEAD` is gone, say so in the report and go on as on
+   `BASE=clean`. A second `null` or a failed read decides nothing, and the conflict is resolved.
+   When HEAD has a commit GitHub has not seen, resolve without asking. Step 11's gate reads it
+   after `BASE=current` and `BASE=clean`.
 
    Resolve a conflict in this session: it is not step 10's edit to hand off. From `BASE=conflict`
    until the merge commit, every abort first runs `git merge --abort` and checks that
@@ -550,11 +560,12 @@ report with its reason.
       commits that touched it.
 
       ```bash
+      export GIT_NO_REPLACE_OBJECTS=1                 # in the same call as the reads below
       git merge-base HEAD MERGE_HEAD                  # <mb>
       git ls-files -u -- <path>                       # mode 160000 is a submodule, 120000 a symbolic link
-      git diff --numstat <mb> MERGE_HEAD -- <path>    # "-" counts are a binary file; ask HEAD's side too
-      git diff <mb> HEAD -- <path>                    # the branch's side
-      git diff <mb> MERGE_HEAD -- <path>              # the target's side
+      git diff --no-textconv --numstat <mb> MERGE_HEAD -- <path>   # "-" counts: binary; ask HEAD's side too
+      git diff --no-textconv --no-ext-diff <mb> HEAD -- <path>        # the branch's side
+      git diff --no-textconv --no-ext-diff <mb> MERGE_HEAD -- <path>  # the target's side
       git log --oneline <mb>..MERGE_HEAD -- <path>
       ```
 
@@ -566,13 +577,14 @@ report with its reason.
    3. Run the verify commands from the resolved table on the result and fix anything red. That fix
       goes into the merge commit.
    4. Unless `--auto`, stop for confirmation before staging. Show each conflicted path with one line
-      on how it was resolved, `git diff -- <path> [<path>...]` over the conflicted paths (while they
+      on how it was resolved, `git diff --no-textconv --no-ext-diff -- <path> [<path>...]` over the
+      conflicted paths (while they
       are unstaged, a combined diff against both sides: the resolution), any fix the verify needed,
       and the verify results. If the confirmation is refused, abort with
       `reason=base-conflict-declined`.
    5. Stage every path the resolution or a fix edited by name, then run the check below. It must
-      print nothing and exit `0`: it finds a conflict marker left in a resolution and a whitespace
-      error the branch's side brings.
+      print nothing and exit `0`: it finds a conflict marker left in a resolution, at git's marker
+      size whatever an attribute sets, and a whitespace error the branch's side brings.
 
       ```bash
       git add <path> [<path>...]       # never -A
@@ -582,11 +594,12 @@ report with its reason.
       <!-- revloop:check id=merge-markers -->
 
       ```bash
-      git diff --cached --check MERGE_HEAD -- <edited-path> [<edited-path>...]
+      git diff --cached --check MERGE_HEAD -- <edited-path> [<edited-path>...] &&
+        ! git grep --cached -nE -e '^[<>|]{7}( |$)' -e '^={7}$' -- <edited-path> [<edited-path>...]
       ```
 
    6. Commit with `git commit -F <scratch>/message.txt`. Keep git's subject,
-      `Merge remote-tracking branch 'origin/<target>' into <branch>`. The body names each conflicted
+      `Merge remote-tracking branch 'refs/remotes/origin/<target>' into <branch>`. The body names each conflicted
       path and how it was resolved and any fix the verify needed, then carries the `Verified:` block
       and the trailers from the resolved configuration. The merge commit is not step 4's: it takes
       this round's number, and `onePerRound` does not fold it into step 4's commit.
@@ -1412,9 +1425,10 @@ report with its reason.
       9's active-marks read. Go to step 12 only when the first two pass, the check prints
       `BASE=current` or `BASE=clean`, GitHub reads neither `mergeable=false` nor `state=dirty`, and
       the read returns no row.
-    - On `BASE=conflict`, do not converge: resolve, commit and push as step 5 says, then go on to
-      step 6. Step 7 opens the next round, which reviews the merge. Any other line of the check
-      takes its row in step 5.
+    - On `BASE=conflict`, read GitHub's mergeability as step 5 says. Unless it makes the conflict
+      local only, do not converge: resolve, commit and push as step 5 says, then go on to step 6.
+      Step 7 opens the next round, which reviews the merge. Any other line of the check takes its
+      row in step 5.
     - On `mergeable=false` or `state=dirty` after `BASE=current` or `BASE=clean`, abort with
       `reason=base-conflict-not-local`: GitHub sees a conflict the trial merge resolved, likely
       through a `merge` attribute. Name the attribute files that set one. Read `mergeable=null`

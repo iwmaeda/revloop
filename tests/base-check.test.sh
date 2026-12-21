@@ -60,7 +60,7 @@ expect "the resolution stops unless --auto"      "$RFLAT" 'Unless `--auto`, stop
 expect "an abort undoes the merge first"         "$RFLAT" 'every abort first runs `git merge --abort`'
 expect "the resolution is never handed off"      "$RFLAT" "Resolve a conflict in this session: it is not step 10's edit to hand off."
 expect "the gate runs the base check"            "$RFLAT" "run step 5's base check against the re-read's \`base=\`"
-expect "a conflict at the gate does not converge" "$RFLAT" 'On `BASE=conflict`, do not converge'
+expect "a conflict at the gate does not converge" "$RFLAT" 'local only, do not converge'
 expect "the merge phase reads mergeability"      "$RFLAT" '`reason=base-conflict-at-merge`'
 expect "the local loop never merges the target"  "$LFLAT" "The exception is step 5's base check: this loop never merges the target branch in."
 
@@ -227,20 +227,42 @@ expect "the procedure names that limit" "$RFLAT" 'A `merge` attribute in `.gitat
 expect "the gate reads GitHub's mergeability"  "$RFLAT" "read GitHub's mergeability with step 12's read"
 expect "a conflict only GitHub sees aborts"    "$RFLAT" '`reason=base-conflict-not-local`'
 
-# parallel.md's merge build pins the same settings, word for word.
-PSRC="$ROOT/procedures/parallel.md"
-MBUILD=$(SRC=$PSRC extract block merge-build) || exit 1
-same   "the merge build pins what the base check pins" \
-  "$(printf '%s\n' "$MBUILD" | grep -E '^ *(export )?GIT_CONFIG_')" "$(printf '%s\n' "$BLOCK" | grep -E '^ *(export )?GIT_CONFIG_')"
-expect "the merge build uses ort"              "$MBUILD" 'merge -s ort --no-ff --no-edit "origin/<base>"'
-expect "the parallel merge reads mergeability" "$(tr '\n' ' ' < "$PSRC" | tr -s ' ')" "its mergeability read, and its \`merge\` fence"
-W=$(dirrename build-dir); git -C "$W" config merge.directoryRenames true
+expect "GitHub decides a conflict it can see"   "$RFLAT" '`mergeable=true` makes the conflict local only'
+expect "an unseen commit is resolved unasked"   "$RFLAT" 'When HEAD has a commit GitHub has not seen, resolve without asking.'
+
+# Local state that would mislead the probe itself.
+# A fetch refspec that tracks only the branch leaves origin/main stale.
+W=$(textual narrow-refspec)
+git -C "$W" config remote.origin.fetch '+refs/heads/feat/x:refs/remotes/origin/feat/x'
+expect "a narrow fetch refspec still reads conflict" "$(block "$W" main)" "BASE=conflict target=origin/main paths=1"
+
+# A replacement ref that grafts the target onto HEAD.
+W=$(textual replace-graft)
 git -C "$W" fetch -q origin
-MT="$TMP/build-dir-mt"; git -C "$W" worktree add -q --detach "$MT" HEAD
-MB=${MBUILD//<mt>/$MT}; MB=${MB//<base>/main}
-( cd "$W" && bash -c "$MB" ) >/dev/null 2>&1; rc=$?
-refute "the merge build stops on a directory rename" "rc=$rc" "rc=0"
-same   "and leaves the conflict unmerged"      "$(git -C "$MT" diff --name-only --diff-filter=U)" "new/b"
+git -C "$W" replace --graft refs/remotes/origin/main HEAD
+expect "a replacement graft still reads conflict" "$(block "$W" main)" "BASE=conflict target=origin/main paths=1"
+
+# A local branch whose name shadows the remote-tracking one.
+W=$(textual shadow-branch)
+git -C "$W" branch origin/main HEAD
+expect "a branch named origin/main still reads conflict" "$(block "$W" main)" "BASE=conflict target=origin/main paths=1"
+
+# diff.orderFile naming a missing file made the old unmerged-path probe fail.
+W=$(textual order-file)
+git -C "$W" config diff.orderFile "$TMP/missing-order-file"
+expect "a missing diff.orderFile still reads conflict" "$(block "$W" main)" "BASE=conflict target=origin/main paths=1"
+same   "the merge names the target as git's subject does" "$(head -1 "$W/.git/MERGE_MSG")" "Merge remote-tracking branch 'refs/remotes/origin/main' into feat/x"
+git -C "$W" merge --abort
+
+# A conflict-marker-size attribute hides git's markers from diff --check.
+W=$(textual marker-size)
+printf 'f.txt conflict-marker-size=32\n' > "$W/.git/info/attributes"
+block "$W" main >/dev/null
+printf '<<<<<<< HEAD\na branch\n=======\na base\n>>>>>>> origin/main\n' > "$W/f.txt"
+git -C "$W" add f.txt
+OUT=$(check "$W" f.txt)
+refute "a 7-character marker fails the check under a larger marker size" "$OUT" "rc=0"
+expect "and the line is named"                 "$OUT" "f.txt:1:<<<<<<< HEAD"
 
 W=$(new_pair detached)
 commit "$W" f.txt 'a branch'
@@ -269,7 +291,7 @@ for t in '' '-x' 'a..b' 'a b' 'a;b' "a\$b"; do
 done
 same   "a refused target fetches nothing"    "$(git -C "$W" rev-parse origin/main)" "$OLD"
 
-expect "a target origin lacks is an ancestry error" "$(block "$W" nope)" "BASE=error reason=ancestry rc=128"
+expect "a target origin lacks is a fetch error" "$(block "$W" nope)" "BASE=error reason=fetch"
 
 W=$(new_pair slash)
 git -C "$(dirname "$W")/up" push -q origin main:release/1.0
