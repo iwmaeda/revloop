@@ -190,9 +190,10 @@ shows the resolution and stops before committing it.
 - Merge, never rebase: a rebase needs a force push, which the loop never makes.
 - A target that moved but merges cleanly is left alone. A merge commit opens a review round, which
   counts against `--max-rounds`.
-- The check is a trial merge in the run's working tree, undone when it is clean. It turns off
-  rerere's index update and the branch's `mergeOptions`, which would resolve a conflict GitHub
-  still sees; a merge driver from the attributes is not turned off.
+- The check is a trial merge in the run's working tree, undone when it is clean. It pins the
+  strategy and the merge settings to git's defaults, so local configuration cannot resolve a
+  conflict GitHub still sees. A `merge` attribute cannot be pinned; the convergence gate reads
+  GitHub's mergeability to catch it.
 - The check at the gate keeps a run from converging on a pull request that cannot merge. A conflict
   that appears during the CI wait stops the run before the merge fence, and the next run resolves
   it.

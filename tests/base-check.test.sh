@@ -42,7 +42,7 @@ extract() { # extract <kind> <id> -> the ```bash fence after `revloop:<kind> id=
 
 BLOCK=$(extract block base-check) || exit 1
 CHECK=$(extract check merge-markers) || exit 1
-expect "the block is found"      "$BLOCK" "merge --no-commit --no-ff --no-rerere-autoupdate"
+expect "the block is found"      "$BLOCK" "git merge -s ort --no-commit --no-ff"
 expect "the check is found"      "$CHECK" "git diff --cached --check MERGE_HEAD"
 refute "the block never rebases" "$BLOCK" "rebase"
 refute "the block never pushes"  "$BLOCK" "git push"
@@ -187,14 +187,60 @@ for x in ours theirs; do
   same   "and the option is left configured" "$(git -C "$W" config branch.feat/x.mergeOptions)" "-X $x"
 done
 
-# A merge driver from the attributes is not turned off: the documented limit.
-W=$(new_pair merge-driver)
-commit "$W" f.txt 'a branch'
-base "$W" f.txt 'a base'
-printf 'f.txt merge=keep\n' > "$W/.git/info/attributes"
-git -C "$W" config merge.keep.driver true
-expect "a resolving merge driver reads clean, as step 5 says" "$(block "$W" main)" "BASE=clean target=origin/main"
-expect "the procedure names that limit" "$RFLAT" 'A merge driver named in `.gitattributes` or `.git/info/attributes` is not turned off'
+# Settings that pick a resolving strategy or driver, each pinned by the block.
+textual() { # textual <name> -> a clone whose branch and target both edit f.txt
+  local w; w=$(new_pair "$1")
+  commit "$w" f.txt 'a branch'
+  base "$w" f.txt 'a base'
+  printf '%s' "$w"
+}
+W=$(textual twohead);      git -C "$W" config pull.twohead ours
+expect "pull.twohead=ours still reads conflict"     "$(block "$W" main)" "BASE=conflict target=origin/main paths=1"
+W=$(textual default);      git -C "$W" config merge.default union
+expect "merge.default=union still reads conflict"   "$(block "$W" main)" "BASE=conflict target=origin/main paths=1"
+W=$(textual attrfile);     printf 'f.txt merge=union\n' > "$TMP/attrfile.attr"; git -C "$W" config core.attributesFile "$TMP/attrfile.attr"
+expect "a core.attributesFile union still reads conflict" "$(block "$W" main)" "BASE=conflict target=origin/main paths=1"
+
+# A directory renamed on the branch while the target adds a file in it.
+dirrename() { # dirrename <name> -> such a clone
+  local w; w=$(new_pair "$1")
+  mkdir "$w/old"; printf '1\n' > "$w/old/a"; git -C "$w" add old/a; git -C "$w" commit -q -m old
+  git -C "$w" push -q origin HEAD:main
+  local up; up="$(dirname "$w")/up"
+  git -C "$up" pull -q origin main
+  git -C "$w" mv old new; git -C "$w" commit -q -m rename
+  printf '2\n' > "$up/old/b"; git -C "$up" add old/b; git -C "$up" commit -q -m add; git -C "$up" push -q origin main
+  printf '%s' "$w"
+}
+W=$(dirrename dir-default)
+expect "a directory rename against an addition reads conflict" "$(block "$W" main)" "BASE=conflict target=origin/main paths=1"
+for v in true false; do
+  W=$(dirrename "dir-$v"); git -C "$W" config merge.directoryRenames "$v"
+  expect "merge.directoryRenames=$v still reads conflict" "$(block "$W" main)" "BASE=conflict target=origin/main paths=1"
+done
+
+# A merge attribute in the repository's own attribute files cannot be pinned:
+# the documented limit, which step 11's mergeability read covers.
+W=$(textual info-attributes); printf 'f.txt merge=union\n' > "$W/.git/info/attributes"
+expect "a union attribute in .git/info/attributes reads clean, as step 5 says" "$(block "$W" main)" "BASE=clean target=origin/main"
+expect "the procedure names that limit" "$RFLAT" 'A `merge` attribute in `.gitattributes` or `.git/info/attributes` cannot be pinned'
+expect "the gate reads GitHub's mergeability"  "$RFLAT" "read GitHub's mergeability with step 12's read"
+expect "a conflict only GitHub sees aborts"    "$RFLAT" '`reason=base-conflict-not-local`'
+
+# parallel.md's merge build pins the same settings, word for word.
+PSRC="$ROOT/procedures/parallel.md"
+MBUILD=$(SRC=$PSRC extract block merge-build) || exit 1
+same   "the merge build pins what the base check pins" \
+  "$(printf '%s\n' "$MBUILD" | grep -E '^ *(export )?GIT_CONFIG_')" "$(printf '%s\n' "$BLOCK" | grep -E '^ *(export )?GIT_CONFIG_')"
+expect "the merge build uses ort"              "$MBUILD" 'merge -s ort --no-ff --no-edit "origin/<base>"'
+expect "the parallel merge reads mergeability" "$(tr '\n' ' ' < "$PSRC" | tr -s ' ')" "its mergeability read, and its \`merge\` fence"
+W=$(dirrename build-dir); git -C "$W" config merge.directoryRenames true
+git -C "$W" fetch -q origin
+MT="$TMP/build-dir-mt"; git -C "$W" worktree add -q --detach "$MT" HEAD
+MB=${MBUILD//<mt>/$MT}; MB=${MB//<base>/main}
+( cd "$W" && bash -c "$MB" ) >/dev/null 2>&1; rc=$?
+refute "the merge build stops on a directory rename" "rc=$rc" "rc=0"
+same   "and leaves the conflict unmerged"      "$(git -C "$MT" diff --name-only --diff-filter=U)" "new/b"
 
 W=$(new_pair detached)
 commit "$W" f.txt 'a branch'

@@ -152,20 +152,39 @@ The flags are the run's, parsed and checked by step 1. `--merge` and `--auto` ac
       If a file is on both lists, skip the pull request as `base-overlap`. Otherwise build the
       merge in a worktree `<mt>` made at `<head>` with step 3's block of
       [`remote-loop.md`](remote-loop.md), run with `<wt>` as the working directory so that `<wt>`'s
-      own ledger records it. Run `git -C "<mt>" merge --no-ff --no-edit "origin/<base>"`, then the
-      `setup` and verify commands in `<mt>`. Skip as `base-conflict` if the merge stops, or
-      `merge-result-red` if a command fails. Then `git worktree remove "<mt>"`; step 9's fence
+      own ledger records it. Run the merge with the strategy and settings that
+      [`remote-loop.md`](remote-loop.md) step 5's base check pins, in one call:
+
+      <!-- revloop:block id=merge-build -->
+
+      ```bash
+      b=
+      export GIT_CONFIG_COUNT=8 \
+        GIT_CONFIG_KEY_0="branch.$b.mergeOptions" GIT_CONFIG_VALUE_0= \
+        GIT_CONFIG_KEY_1=merge.default GIT_CONFIG_VALUE_1=text \
+        GIT_CONFIG_KEY_2=core.attributesFile GIT_CONFIG_VALUE_2=/dev/null \
+        GIT_CONFIG_KEY_3=merge.renormalize GIT_CONFIG_VALUE_3=false \
+        GIT_CONFIG_KEY_4=merge.directoryRenames GIT_CONFIG_VALUE_4=conflict \
+        GIT_CONFIG_KEY_5=merge.renames GIT_CONFIG_VALUE_5=true \
+        GIT_CONFIG_KEY_6=merge.renameLimit GIT_CONFIG_VALUE_6=7000 \
+        GIT_CONFIG_KEY_7=rerere.autoUpdate GIT_CONFIG_VALUE_7=false
+      git -C "<mt>" merge -s ort --no-ff --no-edit "origin/<base>"
+      ```
+
+      Then run the `setup` and verify commands in `<mt>`. Skip as `base-conflict` if the merge
+      stops, or `merge-result-red` if a command fails. Then `git worktree remove "<mt>"`; step 9's fence
       removes it if that refuses. Nothing from it is pushed. A later run of the command on a pull
       request skipped as `base-conflict` resolves the conflict.
 
    3. `cd "<wt>"`, then run, in this order and as [`remote-loop.md`](remote-loop.md) step 12 fires
-      them, its `wait-ci` fence, its step 9 active-marks read with the pull request's `opened=`, and
-      its `merge` fence. Then `cd "<checkout>"`.
+      them, its `wait-ci` fence, its step 9 active-marks read with the pull request's `opened=`, its
+      mergeability read, and its `merge` fence. Then `cd "<checkout>"`.
 
    A CI verdict other than `ALL_PASS` skips the pull request, and so does a marks row or a failed
-   read, as `unclassified-comment`. On `MERGE=ok`, go on to the next. On `MERGE=abort`, skip this one
-   and go on. On `MERGE=failed`, stop merging and never re-fire the PUT. After the last, run
-   `git pull --ff-only` in this checkout when it is on the base branch.
+   read, as `unclassified-comment`, and `mergeable=false` or `state=dirty`, as `base-conflict`. On
+   `MERGE=ok`, go on to the next. On `MERGE=abort`, skip this one and go on. On `MERGE=failed`, stop
+   merging and never re-fire the PUT. After the last, run `git pull --ff-only` in this checkout when
+   it is on the base branch.
 
 9. Remove every worktree step 5 made, on every ending from step 5 on. If this run must end while a
    child is still running, stop that child's background task first.

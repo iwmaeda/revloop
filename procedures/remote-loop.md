@@ -498,6 +498,15 @@ report with its reason.
    ```bash
    T='<target>'
    b=$(git branch --show-current)
+   export GIT_CONFIG_COUNT=8 \
+     GIT_CONFIG_KEY_0="branch.$b.mergeOptions" GIT_CONFIG_VALUE_0= \
+     GIT_CONFIG_KEY_1=merge.default GIT_CONFIG_VALUE_1=text \
+     GIT_CONFIG_KEY_2=core.attributesFile GIT_CONFIG_VALUE_2=/dev/null \
+     GIT_CONFIG_KEY_3=merge.renormalize GIT_CONFIG_VALUE_3=false \
+     GIT_CONFIG_KEY_4=merge.directoryRenames GIT_CONFIG_VALUE_4=conflict \
+     GIT_CONFIG_KEY_5=merge.renames GIT_CONFIG_VALUE_5=true \
+     GIT_CONFIG_KEY_6=merge.renameLimit GIT_CONFIG_VALUE_6=7000 \
+     GIT_CONFIG_KEY_7=rerere.autoUpdate GIT_CONFIG_VALUE_7=false
    if ! case $T in ''|-*|*..*|*[!A-Za-z0-9._/-]*) false ;; *) true ;; esac; then echo "BASE=error reason=bad-target"
    elif [ -z "$b" ]; then echo "BASE=error reason=no-branch"
    elif git rev-parse -q --verify MERGE_HEAD >/dev/null; then echo "BASE=error reason=merge-in-progress"
@@ -507,7 +516,7 @@ report with its reason.
      if [ "$a" -eq 0 ]; then echo "BASE=current target=origin/$T"
      elif [ "$a" -ne 1 ]; then echo "BASE=error reason=ancestry rc=$a"
      else
-       o=$(GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="branch.$b.mergeOptions" GIT_CONFIG_VALUE_0= git merge --no-commit --no-ff --no-rerere-autoupdate "origin/$T" 2>&1)
+       o=$(git merge -s ort --no-commit --no-ff "origin/$T" 2>&1)
        if ! git rev-parse -q --verify MERGE_HEAD >/dev/null; then printf '%s\n' "$o"; echo "BASE=refused target=origin/$T"
        elif u=$(git diff --name-only --diff-filter=U) && [ -n "$u" ]; then printf '%s\n' "$u"; echo "BASE=conflict target=origin/$T paths=$(printf '%s\n' "$u" | grep -c .)"
        elif git merge --abort; then echo "BASE=clean target=origin/$T"
@@ -526,14 +535,12 @@ report with its reason.
 
    Say in the report that the target moved and was not merged when the check printed `BASE=clean`.
 
-   The trial merge has to see the conflict GitHub sees, so it turns off what local configuration
-   would resolve on its own: `--no-rerere-autoupdate` keeps a resolution rerere recorded out of the
-   index, and the empty `branch.<branch>.mergeOptions` drops a branch's own `-X ours` or `-X theirs`.
-   That value comes in through `GIT_CONFIG_COUNT`, not `git -c`, so the command still begins
-   `git merge`; git before 2.31 ignores the variable and keeps the branch's options.
-   A merge driver named in `.gitattributes` or `.git/info/attributes` is not turned off: no option
-   reaches every driver name, and one that resolves the conflict reads `BASE=clean` over a pull
-   request GitHub cannot merge. Step 12's mergeability read stops a `--merge` run there.
+   The block pins the trial merge to git's defaults: strategy `ort`, and the eight settings it
+   exports, which override the repository's own. A recorded rerere resolution stays out of the
+   index, so its path still reads as a conflict. Git before 2.33 has no `ort` and reads
+   `BASE=refused`.
+   A `merge` attribute in `.gitattributes` or `.git/info/attributes` cannot be pinned and can read
+   `BASE=clean` over a conflict: step 11's gate reads GitHub's mergeability for that reason.
 
    Resolve a conflict in this session: it is not step 10's edit to hand off. From `BASE=conflict`
    until the merge commit, every abort first runs `git merge --abort` and checks that
@@ -1401,11 +1408,18 @@ report with its reason.
     - If even one item needs fixing, go back to step 3.
     - If every item is fixed, declined, or accepted, re-read step 1's `pr_head=`, run the
       sufficiency test in [`rigor-levels.md`](rigor-levels.md), run step 5's base check against the
-      re-read's `base=`, and then, last, run step 9's active-marks read. Go to step 12 only when the
-      first two pass, the check prints `BASE=current` or `BASE=clean`, and the read returns no row.
+      re-read's `base=`, read GitHub's mergeability with step 12's read, and then, last, run step
+      9's active-marks read. Go to step 12 only when the first two pass, the check prints
+      `BASE=current` or `BASE=clean`, GitHub reads neither `mergeable=false` nor `state=dirty`, and
+      the read returns no row.
     - On `BASE=conflict`, do not converge: resolve, commit and push as step 5 says, then go on to
       step 6. Step 7 opens the next round, which reviews the merge. Any other line of the check
       takes its row in step 5.
+    - On `mergeable=false` or `state=dirty` after `BASE=current` or `BASE=clean`, abort with
+      `reason=base-conflict-not-local`: GitHub sees a conflict the trial merge resolved, likely
+      through a `merge` attribute. Name the attribute files that set one. Read `mergeable=null`
+      once more a few seconds later; a second `null` or a failed read decides nothing, and the
+      report says so.
     - If that read returns a row, or fails, do not converge: abort with
       `reason=unclassified-comment`, print each row and the comment's body in full, and say that
       each row's 👀 has to be removed before the command runs again, by the account that added
@@ -1870,9 +1884,9 @@ resolution, a review in its trigger's own second, and the one-runner rule.
 - Step 5's base check and conflict resolution, from a run: `BASE=conflict`, the resolution stop,
   the merge commit, `base-conflict`, `base-conflict-declined`, `base-merge-refused` and
   `base-check-failed`. Does not fail closed: a resolution that drops a side's change passes a verify
-  no test covers, and only the next round's review reads it. Nor does a merge driver from the
-  attributes that resolves the conflict: the check reads `BASE=clean`.
+  no test covers, and only the next round's review reads it.
 - Step 3's first-arrival skip into step 5's base check, and step 11's base check at the gate.
+- Step 11's mergeability read and `base-conflict-not-local`. Fails closed.
 - Step 12's mergeability read and `base-conflict-at-merge`. Fails closed.
 - Step 1's `merge-in-progress`. Fails closed.
 - Everything [`rigor-levels.md`](rigor-levels.md) adds beyond the floor: the round caps, the

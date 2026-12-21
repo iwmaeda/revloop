@@ -37,7 +37,7 @@ refute "the procedure never deletes by force"    "$FLAT" 'git branch -D'
 refute "nor removes a worktree by force"         "$FLAT" 'worktree remove --force'
 expect "it never removes another run's worktree" "$FLAT" 'Never remove one here.'
 expect "an untracked config file stops it"       "$FLAT" '`reason=config-untracked`'
-expect "the marks are read after the CI wait"    "$FLAT" "its \`wait-ci\` fence, its step 9 active-marks read with the pull request's \`opened=\`, and its \`merge\` fence"
+expect "the marks are read after the CI wait"    "$FLAT" "its \`wait-ci\` fence, its step 9 active-marks read with the pull request's \`opened=\`, its mergeability read, and its \`merge\` fence"
 expect "the merge stop shows each child's report" "$FLAT" "show its child's report"
 expect "a child's ledger is swept before removal" "$FLAT" 'revloop/worktrees.txt`, run the `worktree-teardown` fence'
 expect "a child gets --config as an absolute path" "$FLAT" 'add it as an absolute path into this checkout'
