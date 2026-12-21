@@ -249,8 +249,10 @@ report with its reason.
       rename, and leave every other path where it is. An untracked `.revloop.json` is owned only
       when the request is to add it. If `git diff --cached --name-only` prints a path not named,
       abort with `reason=staged-unowned` and print those paths: they would travel with the change.
-      Note the named paths `git check-ignore --no-index -- <path> [<path>...]` prints: the ignored
-      ones, such as an addition staged with `git add -f`. Substep 5 stages them again.
+      Note the ignored additions: the named paths that `git status --porcelain -uall` shows as added
+      (`A` in the index column) and `git check-ignore --no-index -- <path> [<path>...]` prints, such
+      as a file staged with `git add -f`. A deletion or a rename's source is never one, even when it
+      matches an ignore rule. Substep 5 stages them again.
    2. If any path is named, unstage the named ones, move them into a stash entry and check the move:
 
       ```bash
@@ -440,11 +442,13 @@ report with its reason.
 
    **Do not use `git add -A`.** Read `git status --porcelain -uall` and stage each path by name,
    leaving untouched any user change outside the request. Keep `-uall`: without it a new directory
-   is one `?? dir/` line, and staging that line stages everything inside it.
+   is one `?? dir/` line, and staging that line stages everything inside it. A deletion already
+   staged (`D` in the index column, a rename's source included) needs no add: the path is in
+   neither the index nor the tree, so `git add` fails on it. Leave it staged.
 
    ```bash
    git add <path> [<path>...]              # name every path; never -A, never a bare directory
-   git add -f -- <ignored-path>            # only a path step 2 noted as ignored; a plain add refuses it
+   git add -f -- <ignored-path>            # only an addition step 2 noted as ignored; a plain add refuses it
    git commit -F <scratch>/message.txt     # the message is a file, so no shell quoting mangles it
    ```
 

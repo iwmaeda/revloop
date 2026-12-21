@@ -200,6 +200,22 @@ same "staged again with -f, the status shows it"          "$(git -C "$WI" status
 git -C "$WI" stash push -q --include-untracked -m "revloop:feat/i leftover"
 same "and step 12's leftover push keeps it"               "$(git -C "$I" stash show --name-only 'stash@{0}')" "node_modules/kept.js"
 
+# A deletion of a tracked file that matches an ignore rule: check-ignore names
+# it too, so step 2 notes only additions (A) as ignored, and step 4 leaves a
+# staged deletion alone, since git add fails on a path in neither index nor tree.
+D=$(new_repo ignored-deletion)
+mkdir -p "$D/node_modules"; printf 'old\n' > "$D/node_modules/gone.js"
+git -C "$D" add -f node_modules/gone.js
+git -C "$D" -c user.email=t@example.com -c user.name=t commit -q -m track
+git -C "$D" rm -q node_modules/gone.js
+mkdir -p "$D/node_modules"; printf 'new\n' > "$D/node_modules/added.js"; git -C "$D" add -f node_modules/added.js
+same "check-ignore names the deletion as well" "$(git -C "$D" check-ignore --no-index -- node_modules/gone.js)" "node_modules/gone.js"
+NOTED=$(for p in node_modules/gone.js node_modules/added.js; do
+  [ "$(git -C "$D" status --porcelain -uall -- "$p" | cut -c1)" = A ] && git -C "$D" check-ignore --no-index -- "$p"; done)
+same "only the addition is noted"              "$NOTED" "node_modules/added.js"
+git -C "$D" add node_modules/gone.js 2>/dev/null; RC=$?
+same "git add fails on a staged deletion"      "$RC" "128"
+
 # --- the fence and a work worktree -------------------------------------------
 # The block records nothing, so the checkout's fence names a dirty work
 # worktree another's and leaves it with its change.
