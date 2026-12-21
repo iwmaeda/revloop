@@ -583,8 +583,9 @@ report with its reason.
       and the verify results. If the confirmation is refused, abort with
       `reason=base-conflict-declined`.
    5. Stage every path the resolution or a fix edited by name, then run the check below. It must
-      print nothing and exit `0`: it finds a conflict marker left in a resolution, at git's marker
-      size whatever an attribute sets, and a whitespace error the branch's side brings.
+      print nothing and exit `0`: it finds a whitespace error the branch's side brings and a
+      conflict marker left in a resolution. A marker is a staged line of seven or more `<`, `=`,
+      `>` or `|` that neither side holds, found whatever size or diff policy an attribute sets.
 
       ```bash
       git add <path> [<path>...]       # never -A
@@ -594,8 +595,17 @@ report with its reason.
       <!-- revloop:check id=merge-markers -->
 
       ```bash
-      git diff --cached --check MERGE_HEAD -- <edited-path> [<edited-path>...] &&
-        ! git grep --cached -nE -e '^[<>|]{7}( |$)' -e '^={7}$' -- <edited-path> [<edited-path>...]
+      export GIT_NO_REPLACE_OBJECTS=1
+      git diff --cached --check MERGE_HEAD -- <edited-path> [<edited-path>...] && {
+        m='^[+]([<>|]{7,}( |$)|={7,}$)'; bad=0
+        for p in <edited-path> [<edited-path>...]; do
+          a=$(git diff --cached --text --no-textconv --no-ext-diff -U0 HEAD -- "$p") &&
+            b=$(git diff --cached --text --no-textconv --no-ext-diff -U0 MERGE_HEAD -- "$p") ||
+            { echo "$p: diff failed"; bad=1; continue; }
+          l=$(comm -12 <(printf '%s\n' "$a" | grep -E "$m" | sort -u) <(printf '%s\n' "$b" | grep -E "$m" | sort -u))
+          [ -z "$l" ] || { printf '%s: %s\n' "$p" "$l"; bad=1; }
+        done
+        [ "$bad" -eq 0 ]; }
       ```
 
    6. Commit with `git commit -F <scratch>/message.txt`. Keep git's subject,

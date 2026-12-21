@@ -262,7 +262,47 @@ printf '<<<<<<< HEAD\na branch\n=======\na base\n>>>>>>> origin/main\n' > "$W/f.
 git -C "$W" add f.txt
 OUT=$(check "$W" f.txt)
 refute "a 7-character marker fails the check under a larger marker size" "$OUT" "rc=0"
-expect "and the line is named"                 "$OUT" "f.txt:1:<<<<<<< HEAD"
+expect "and the line is named"                 "$OUT" "f.txt: +<<<<<<< HEAD"
+
+# A binary diff policy turns off diff --check; the scan still reads the markers
+# the merge wrote at the attribute's size.
+W=$(textual marker-binary)
+printf 'f.txt conflict-marker-size=32 -diff\n' > "$W/.git/info/attributes"
+block "$W" main >/dev/null
+git -C "$W" add f.txt
+OUT=$(check "$W" f.txt)
+refute "a 32-character marker under -diff fails the check" "$OUT" "rc=0"
+expect "and its line is named"                 "$OUT" "f.txt: +<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<< HEAD"
+
+# A setext underline that a side holds is no leftover marker.
+W=$(new_pair setext)
+printf 'Title\n========\na branch\n' > "$W/f.txt"; git -C "$W" commit -q -am setext
+base "$W" f.txt 'a base'
+block "$W" main >/dev/null
+printf 'Title\n========\na branch\na base\n' > "$W/f.txt"
+git -C "$W" add f.txt
+same   "a side's setext underline passes"      "$(check "$W" f.txt)" "rc=0"
+
+# parallel.md checks the worktree against GitHub's merge with replacement refs
+# ignored: a replacement with the same parents and another tree is caught.
+PFLAT=$(tr '\n' ' ' < "$ROOT/procedures/parallel.md" | tr -s ' ')
+expect "the test-merge worktree ignores replacement refs" "$PFLAT" 'with `GIT_NO_REPLACE_OBJECTS=1` exported in the same call'
+expect "its tree is checked against GitHub's merge"  "$PFLAT" 'git -C "<mt>" diff --quiet --no-ext-diff --no-textconv "<merge>"'
+R=$TMP/replaced; git init -q -b main "$R"
+printf 'a\n' > "$R/f"; git -C "$R" add f; git -C "$R" commit -q -m i
+git -C "$R" checkout -q -b side; printf 's\n' > "$R/g"; git -C "$R" add g; git -C "$R" commit -q -m s
+git -C "$R" checkout -q main; git -C "$R" merge -q --no-ff --no-edit side
+M=$(git -C "$R" rev-parse HEAD)
+printf 'forged\n' > "$R/f"; git -C "$R" commit -q -am forged
+FT=$(git -C "$R" rev-parse 'HEAD^{tree}')
+FAKE=$(git -C "$R" commit-tree "$FT" -p "$M^1" -p "$M^2" -m fake)
+git -C "$R" replace "$M" "$FAKE"
+git -C "$R" worktree add -q --detach "$TMP/replaced-plain" "$M"
+( cd "$R" && GIT_NO_REPLACE_OBJECTS=1 git -C "$TMP/replaced-plain" diff --quiet --no-ext-diff --no-textconv "$M" ); rc=$?
+same   "a worktree made through the replacement fails the tree check" "rc=$rc" "rc=1"
+( export GIT_NO_REPLACE_OBJECTS=1; git -C "$R" worktree add -q --detach "$TMP/replaced-real" "$M" &&
+  git -C "$TMP/replaced-real" diff --quiet --no-ext-diff --no-textconv "$M" ); rc=$?
+same   "one made with replacements ignored passes it" "rc=$rc" "rc=0"
 
 W=$(new_pair detached)
 commit "$W" f.txt 'a branch'

@@ -67,7 +67,7 @@ To grant subcommands individually instead, use `Bash(git status:*)`, `Bash(git d
 `Bash(git branch:*)`, `Bash(git push:*)`, `Bash(git rev-parse:*)`, `Bash(git merge:*)`,
 `Bash(git merge-base:*)`, `Bash(git fetch:*)`, `Bash(git switch:*)`, `Bash(git ls-files:*)`,
 `Bash(git pull:*)`, `Bash(git worktree:*)`, `Bash(git stash:*)`, `Bash(git restore:*)`,
-`Bash(git rm:*)`, `Bash(git grep:*)` and `Bash(git check-ignore:*)`.
+`Bash(git rm:*)` and `Bash(git check-ignore:*)`.
 
 ## What is not pre-approved
 

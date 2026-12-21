@@ -166,8 +166,17 @@ The flags are the run's, parsed and checked by step 1. `--merge` and `--auto` ac
       in that order. Otherwise read all of it once more a few seconds later, and skip as
       `merge-ref-stale` if it still differs. Then make a worktree `<mt>` at `merge=` with step 3's
       block of [`remote-loop.md`](remote-loop.md), run with `<wt>` as the working directory so that
-      `<wt>`'s own ledger records it, and run the `setup` and verify commands in `<mt>`. Skip as
-      `merge-result-red` if a command fails. Then `git worktree remove "<mt>"`; step 9's fence
+      `<wt>`'s own ledger records it and with `GIT_NO_REPLACE_OBJECTS=1` exported in the same call.
+      Check that `<mt>` holds GitHub's tree before verifying it, and skip as `merge-ref-stale` if
+      not:
+
+      ```bash
+      export GIT_NO_REPLACE_OBJECTS=1                 # in the same call as the line below
+      git -C "<mt>" diff --quiet --no-ext-diff --no-textconv "<merge>"   # exit 0: the tree is GitHub's
+      ```
+
+      Then run the `setup` and verify commands in `<mt>`. Skip as `merge-result-red` if a command
+      fails. Then `git worktree remove "<mt>"`; step 9's fence
       removes it if that refuses. Nothing from it is pushed.
 
    3. `cd "<wt>"`, then run, in this order and as [`remote-loop.md`](remote-loop.md) step 12 fires
