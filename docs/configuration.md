@@ -144,7 +144,7 @@ checkout, and removes it on every ending. `--no-worktree` keeps the run in the c
 | A staged path the change does not own         | Abort (`staged-unowned`); unstage or commit it first                |
 | Started on a topic branch                     | The checkout switches to the base branch to free the branch         |
 | Creating the worktree or the carry fails      | The change goes back to the checkout, then the run aborts           |
-| The run makes no commit                       | The checkout goes back to where it was, with the change             |
+| The run makes no commit and does not merge    | The checkout goes back to where it was, with the change             |
 | The run leaves uncommitted work after commits | It is kept as a stash entry named `revloop:<branch> leftover`       |
 | The leftover cannot be stashed or removed     | The worktree stays, and the report names it                         |
 | A merge                                       | The checkout pulls the base branch; a branch the run cut is deleted |

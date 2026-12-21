@@ -1299,15 +1299,16 @@ report with its reason.
 
     - If the leftover push fails or `git worktree remove` refuses, stop: keep the worktree, name its
       path and what git printed, and restore nothing. Nothing else removes it.
-    - Then restore. When `git rev-parse <branch>` still equals step 2's start point, the run changed
-      nothing on the branch: switch the invoking checkout back to a branch step 2 released, or delete
-      a branch step 2 created with `git branch -d`. Then apply the leftover entry by its id and drop
-      it as step 2's substep 5 does. If the switch fails, apply nothing.
+    - After `MERGE=ok`, restore nothing, even when the branch still equals step 2's start point:
+      run `git pull --ff-only` in the invoking checkout when it is on the base branch, and delete a
+      branch step 2 created with `git branch -d`. Never `-D`. Name a leftover entry, with no command
+      to apply it.
+    - On any other ending, restore. When `git rev-parse <branch>` still equals step 2's start point,
+      the run changed nothing on the branch: switch the invoking checkout back to a branch step 2
+      released, or delete a branch step 2 created with `git branch -d`. Then apply the leftover entry
+      by its id and drop it as step 2's substep 5 does. If the switch fails, apply nothing.
     - Otherwise, or when that apply fails, keep the entry and report its id, its message and
       `git switch <branch> && git stash apply <id>`.
-    - After `MERGE=ok`, run `git pull --ff-only` in the invoking checkout when it is on the base
-      branch, and delete a branch step 2 created with `git branch -d`. Never `-D`. Name a leftover
-      entry, with no command to apply it.
     - On an abort that leaves a pushed branch, say in the report how to resume: `git switch <branch>`
       in the invoking checkout and run the same command again.
 
