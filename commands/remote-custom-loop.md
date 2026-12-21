@@ -1,6 +1,6 @@
 ---
 description: A reviewer you define, on a pull request — branch, split commits, push, PR, trigger it, fix findings, until it converges
-argument-hint: "--config <path> [--merge] [--auto] [--rigor <level>] [--max-rounds <n>] [--timeout <dur>] [--no-worktree]"
+argument-hint: "--config <path> [--merge] [--auto] [--rigor <level>] [--max-rounds <n>] [--timeout <dur>] [--no-worktree] [--parallel <n>]"
 disable-model-invocation: true
 allowed-tools: Bash(gh api repos/{owner}/{repo}/:*), Bash(gh api -X POST repos/{owner}/{repo}/:*), Bash(gh api -X PUT repos/{owner}/{repo}/:*), Bash(gh api -X PATCH repos/{owner}/{repo}/:*), Bash(gh api --paginate repos/{owner}/{repo}/:*), Bash(gh api graphql:*), Bash(gh pr:*), Bash(gh repo view:*), Bash(git:*), Read, Edit, Write, Grep, Glob
 ---
@@ -44,6 +44,7 @@ Parse them against this table and reject any flag that is not in it.
 | `--max-rounds <n>` | `5`        | Abort if the loop has not converged within this many rounds        |
 | `--timeout <dur>`  | `30m`      | Cap on waiting for one trigger's verdict                           |
 | `--no-worktree`    | off        | Run in this checkout instead of a work worktree                    |
+| `--parallel <n>`   | off        | Run the loop on up to n (2 to 5) open pull requests at once        |
 
 `--max-rounds` and `--timeout` may also come from `.revloop.json`, as `defaults.maxRounds` and
 `defaults.timeout`. The other flags have no configuration key. The `--max-rounds` default shown is

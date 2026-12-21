@@ -163,6 +163,23 @@ fences, which resolve the pull request from the current branch, never read anoth
 - A run started inside a linked worktree stays there. Such a run is already isolated, and nesting a
   worktree in it would leave the ledger in a git directory the removal deletes.
 
+## Parallel runs
+
+`--parallel <n>` splits a run in two roles. The session that started it chooses the pull requests,
+makes their worktrees, merges and removes; it runs no loop. Each pull request's loop is a child run
+of the same command, started with `claude -p` in that pull request's worktree.
+
+- A child is a run of its own, not a session the parent hands steps to, so the one-runner rule holds
+  as written. It reads the procedure from the plugin and its working directory is its worktree, so
+  the fences run byte-identical.
+- A child starts with `--permission-mode auto`, because a `claude -p` session inherits neither the
+  parent's grants nor its permission mode, and it cannot answer a prompt.
+- Pull requests that change the same file never run side by side: their fixes and their merges
+  would meet.
+- Merges are serial and in the parent. After one merges, the next one's CI ran against an older
+  base. Disjoint files and a local build of the merge result, run through `verify`, stand in for a
+  fresh CI run and review; a conflict that `verify` cannot see still reaches the base branch.
+
 ## Tests
 
 `tests/extract-fences.sh` extracts the fences from the procedure and runs them against recorded API

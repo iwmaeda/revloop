@@ -293,4 +293,41 @@ same   "a worktree whose leftovers cannot be stashed stays" "$(test -d "$WU" && 
 expect "with its conflict"                  "$(git -C "$WU" status --porcelain)" "UU a.txt"
 refute "and no leftover entry claims it"    "$(git -C "$A" stash list)" "feat/u leftover"
 
+# --- a pull request's branch, as parallel.md step 5 takes it ----------------
+# Only on the remote: `existing` makes a local branch that tracks it.
+O="$TMP/origin.git"; git init -q --bare -b main "$O"
+P=$(new_repo parent); git -C "$P" remote add origin "$O"; git -C "$P" push -q origin main
+U="$TMP/author"; git clone -q "$O" "$U"
+git -C "$U" switch -q -c feat/pr
+printf 'pr\n' > "$U/pr.txt"; git -C "$U" add pr.txt
+git -C "$U" -c user.email=t@example.com -c user.name=t commit -q -m pr
+git -C "$U" push -q origin feat/pr
+git -C "$P" fetch -q
+same   "the parent has no local branch yet" "$(git -C "$P" rev-parse --verify --quiet refs/heads/feat/pr)" ""
+OUT=$(create "$P" feat/pr existing pr-7)
+WP="$P/.revloop/worktrees/revloop-wt-pr-7"
+expect "a remote-only branch gets a worktree" "$OUT" "WORKTREE_DIR=$WP"
+same   "at the pull request's head"           "$(git -C "$WP" rev-parse HEAD)" "$(git -C "$P" rev-parse origin/feat/pr)"
+same   "tracking the branch, not the base"    "$(git -C "$WP" rev-parse --abbrev-ref '@{upstream}')" "origin/feat/pr"
+remove "$P" "$WP" feat/pr >/dev/null
+
+# Behind: `git fetch origin <ref>:<ref>` brings a branch no worktree holds up to the head.
+printf 'more\n' >> "$U/pr.txt"; git -C "$U" -c user.email=t@example.com -c user.name=t commit -q -am more
+git -C "$U" push -q origin feat/pr
+git -C "$P" fetch -q
+git -C "$P" merge-base --is-ancestor refs/heads/feat/pr origin/feat/pr; same "the local branch is behind" "$?" "0"
+git -C "$P" fetch -q origin feat/pr:feat/pr
+same   "the fetch brings it up to the head" "$(git -C "$P" rev-parse feat/pr)" "$(git -C "$P" rev-parse origin/feat/pr)"
+
+# Siblings share .git/config. A branch that already tracks origin/<ref> pushes
+# without -u and needs no config write, so a sibling holding the lock is harmless.
+C="$TMP/config-lock"; git clone -q "$O" "$C"; git -C "$C" switch -q feat/pr
+printf 'c\n' > "$C/c.txt"; git -C "$C" add c.txt
+git -C "$C" -c user.email=t@example.com -c user.name=t commit -q -m c
+: > "$C/.git/config.lock"
+git -C "$C" push -q origin HEAD 2>/dev/null; same "a plain push succeeds while config is locked" "$?" "0"
+same   "and keeps the upstream"             "$(git -C "$C" rev-parse --abbrev-ref '@{upstream}')" "origin/feat/pr"
+expect "a -u push needs the config lock"    "$(git -C "$C" push -u origin HEAD 2>&1)" "could not lock config file"
+rm -f "$C/.git/config.lock"
+
 summary "work-worktree"

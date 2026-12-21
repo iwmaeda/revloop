@@ -164,6 +164,7 @@ entry point.
      base branch, unset it (`git branch --unset-upstream`) before this run's publish step pushes,
      which is step 5 for a `requiresPr: true` reviewer and step 10 for every other. That step's
      `git push -u origin HEAD` sets the right one. Left alone, the push goes to the base branch.
+     On `could not lock config file`, retry the unset once, a few seconds later.
    - If the resolved level has an acceptable band and the reviewer has no `severityLevels`, the
      rungs come from the grader: [`severity-grading.md`](severity-grading.md), in full, on the
      resolved review model. **Never rank the findings yourself to supply one.**
@@ -217,12 +218,14 @@ entry point.
    after-convergence placement needs no check.
 
    Then push, and create the pull request if none exists. This is [`remote-loop.md`](remote-loop.md)
-   steps 5 and 6 unchanged: never `--force`, the `-u origin HEAD` form, the create-if-none rule, the
-   body passed as a file, and updates through REST and not `gh pr edit`.
+   steps 5 and 6 unchanged: never `--force`, `-u` only when the branch has no upstream and the
+   upstream read back after it, the create-if-none rule, the body passed as a file, and updates
+   through REST and not `gh pr edit`.
 
    ```bash
    gh pr list --head "$(git branch --show-current)" --state open --json number,url  # THIS round's read
-   git push -u origin HEAD
+   git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || echo '(no upstream)'
+   git push origin HEAD             # the upstream is origin/<branch>; `git push -u origin HEAD` when none
    git status --porcelain -uall     # a pre-push hook may have rewritten the tree; must come back empty
    gh pr create --base <base> --title '<title>' --body-file <scratch>/body.md
    gh api -X PATCH "repos/{owner}/{repo}/pulls/<n>" -F body=@<scratch>/body.md \

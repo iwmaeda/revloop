@@ -122,11 +122,11 @@ A round that re-posts its trigger waits about twice `timeout`, each attempt roun
 
 ## What is deliberately not configurable
 
-`--merge`, `--auto`, `--rigor`, `--config` and `--no-worktree` are flags only. This file comes from
-the repository you are working in, including one you just cloned, so it cannot turn on merging,
-remove a confirmation, lower the review bar or choose the reviewer. `--model` has no key because its
-value is interpolated into a command line, and `--no-publish` has none because a key that only turns
-publishing off grants nothing and nobody has asked for one. The reviewer is chosen by the command you type.
+`--merge`, `--auto`, `--rigor`, `--config`, `--no-worktree` and `--parallel` are flags only. This
+file comes from the repository you are working in, including one you just cloned, so it cannot turn
+on merging, remove a confirmation, lower the review bar or choose the reviewer. `--model` has no key
+because its value is interpolated into a command line, and `--no-publish` has none because a key that
+only turns publishing off grants nothing and nobody has asked for one. The reviewer is chosen by the command you type.
 
 Also fixed in the `remote-*` commands: the merge method (a merge commit), the CI check before a
 merge, which endpoints the wait reads, the interim-comment patterns inside the wait fence, the round
@@ -161,6 +161,26 @@ from the main worktree's `.revloop/`. `.revloop.json` is read from the working t
 A formatter or linter that reads only the top-level `.gitignore`, such as prettier or markdownlint
 with `--dot`, reaches `.revloop/worktrees/` while a run is under way. Add `.revloop/` to its ignore
 file.
+
+## Running several pull requests
+
+`--parallel <n>` on a `remote-*` command reviews up to `n` open pull requests at once, `n` from 2
+to 5. It needs the `claude` CLI and is not available on Codex. The specification is
+[`procedures/parallel.md`](../procedures/parallel.md).
+
+- It takes your own open pull requests on the base branch, oldest first, skipping drafts, forks,
+  stacked pull requests, conflicts, a branch checked out in any worktree, and any pull request whose
+  files overlap one already taken. It prints every pull request with the reason it was skipped and
+  stops for confirmation unless `--auto`.
+- Each pull request gets a work worktree and a child run of the same command, started with
+  `claude -p … --auto --permission-mode auto` and the run's `--rigor`, `--max-rounds`, `--timeout`
+  and `--config`. A child never merges.
+- With `--merge`, the session that started the run merges, after every child has finished, one pull
+  request at a time, oldest first. When an earlier merge has moved the base branch, a pull request
+  whose files overlap what the base gained is skipped. Otherwise the merge result is built locally
+  and must pass `setup` and `verify` before the pull request is merged at its reviewed commit.
+- Every worktree is removed at the end. Uncommitted work a child left is kept as a stash entry.
+- Your checkout's uncommitted changes are left alone and are not part of any pull request.
 
 ## The rigor level
 

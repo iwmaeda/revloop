@@ -1,0 +1,4 @@
+[
+  {"filename": "docs/a.md", "status": "modified"},
+  {"filename": "docs/new-name.md", "status": "renamed", "previous_filename": "docs/old-name.md"}
+]

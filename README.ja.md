@@ -42,6 +42,7 @@ AI によるレビューと修正のループを、レビューが収束する�
 | `--no-worktree`    | すべて          | off                | 作業用 worktree を作らず、チェックアウトで実行する         |
 | `--merge`          | `remote-*`      | off                | 収束後、CI の green を待ってマージする                     |
 | `--timeout <dur>`  | `remote-*`      | `30m`              | トリガー 1 つあたりの待機上限                              |
+| `--parallel <n>`   | `remote-*`      | off                | 最大 n 件の open PR を並行してループにかける               |
 | `--model <name>`   | `local-*`       | `sonnet`           | `{reviewModel}` を含む subprocess レビューのモデル         |
 | `--no-publish`     | `local-*`       | off                | コミットで終了し、push も PR も行わない                    |
 | `--config <path>`  | `*-custom-loop` | 必須               | 実行するレビュアー定義ファイル                             |

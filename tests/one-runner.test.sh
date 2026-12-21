@@ -11,6 +11,7 @@ echo "one-runner:"
 
 R="$ROOT/procedures/remote-loop.md"
 L="$ROOT/procedures/local-loop.md"
+P="$ROOT/procedures/parallel.md"
 
 # Each region is cut out and flattened to one line: the prose wraps at 100
 # columns and `expect` matches within a line.
@@ -56,6 +57,19 @@ expect "and lists what that session does not do" "$RPRE" \
   'it does not stage, commit, push, post, trigger, wait, merge or sweep unless the brief says so in those words'
 expect "and sends the reader to step 10" "$RPRE" \
   '**Step 10 says what handing off an edit owes**'
+# shellcheck disable=SC2016
+expect "and says a parallel run takes no step after step 1" "$RPRE" \
+  '**A run with `--parallel <n>` takes no step after step 1 itself.**'
+expect "and that each child is its own run's one runner" "$RPRE" \
+  "that run's session is its one runner"
+
+# --- the parallel procedure: the parent runs no loop ---
+PPRE=$(before "$P" '^## Steps')
+expect "parallel.md says the parent runs no loop" "$PPRE" '**This session runs no loop.**'
+expect "and lists what it never does" "$PPRE" \
+  'It never commits, pushes, posts a trigger or a reply, or waits on a verdict.'
+expect "and names each child a run of its own" "$PPRE" \
+  "whose session is that run's one runner"
 
 # --- remote step 10, the step the preamble and the local procedure cite ---
 expect "remote step 10 allows the edit and nothing else" "$RFIX" \
