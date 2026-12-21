@@ -25,6 +25,7 @@ The flags this procedure acts on:
 | `--rigor <level>`  | How strictly the run must finish; decides when the loop may stop |
 | `--max-rounds <n>` | Abort if the loop has not converged within this many rounds      |
 | `--timeout <dur>`  | Cumulative wait cap for one trigger; a round fires at most two   |
+| `--no-worktree`    | Run in the invoking checkout instead of a work worktree          |
 
 The stop points are the commit-split proposal and just before merging; `--auto` suppresses both. On
 a `--merge` run that accepted anything, a level with an acceptable band adds the accepted-findings
@@ -34,8 +35,8 @@ is a stop, not a question: in either mode, report and finish.
 `--auto` controls these procedure confirmations only. It does not grant host permissions or bypass
 the host's sandbox, approval policy, or other stops explicitly required by this procedure.
 
-`--merge`, `--auto`, `--rigor` and the choice of reviewer have no configuration key: never read one
-from a configuration file. `--max-rounds` and `--timeout` may come from it.
+`--merge`, `--auto`, `--rigor`, `--no-worktree` and the choice of reviewer have no configuration
+key: never read one from a configuration file. `--max-rounds` and `--timeout` may come from it.
 
 Read [`rigor-levels.md`](rigor-levels.md) before step 1; it specifies `--rigor <level>`. The default
 level is `standard`. An accepted finding is still fetched, classified, replied to, and listed in the
@@ -59,6 +60,11 @@ report with its reason.
    **Config file.** Before the probe, decide which configuration file this run reads. Exactly one is
    read: `.revloop/config.txt` when it exists, then `.revloop/config.json`, otherwise
    `.revloop.json` at the repository root. None is required. `.revloop/config.txt` holds JSON.
+
+   Inside a linked worktree, whose git directory (`git rev-parse --absolute-git-dir`) holds a
+   `gitdir` file, `.revloop/` in this paragraph and for the field notes means the main worktree's:
+   the path on the first `worktree` line of `git worktree list --porcelain`. Ask git about it with
+   `git -C <main>`. `.revloop.json` and the grading input stay in this working tree.
 
    ```bash
    git ls-files -- .revloop.json                 # prints the name when the repository tracks the shared file
@@ -143,7 +149,8 @@ report with its reason.
 
    Print a resolved-configuration table with a `source` column whose value is one of `flag` /
    `config` / `detected` / `rigor` / `builtin`, covering at least: reviewer, base branch, verify
-   commands, branch prefixes, commit style, max rounds, timeout, merge, rigor, severity source.
+   commands, setup commands, branch prefixes, commit style, max rounds, timeout, merge, rigor,
+   severity source, worktree.
 
    - The `rigor` and `severity source` rows may only read `flag` or `builtin`.
    - Give the reviewer row as `<name> (<status>)`, and as `<name> (<status>, <expectedLatency>)`
@@ -153,6 +160,10 @@ report with its reason.
    - The `severity source` row reads `reviewer`, `grader (<model>)`, or `not consulted`, the last
      only at `thorough` and `exhaustive`. On a `grader` run, print the grader's command line in full
      and expanded, as step 10 gives it.
+   - The `setup` row lists `project.setup` (`config`), or reads `none` (`builtin`). Step 2 runs
+     these commands in a new work worktree, before any verify there.
+   - The `worktree` row reads the path step 2 creates, `.revloop/worktrees/revloop-wt-<slug>`
+     (`builtin`), `in place (--no-worktree)` (`flag`) or `in place (linked worktree)` (`detected`).
    - Only the `max rounds` row can read `rigor`, and it does when neither the flag nor
      `defaults.maxRounds` answered. Then, and only then, print one line under the table naming the
      key that pins it.
@@ -184,6 +195,8 @@ report with its reason.
      `git branch --unset-upstream` before pushing. Step 5's `git push -u origin HEAD` sets the right
      one.
    - If `isFork` is true, abort with `reason=fork-unsupported`.
+   - If step 2 will create a work worktree and `git ls-files -- .revloop` prints anything, abort with
+     `reason=worktree-root-unavailable`, print what it printed, and name `--no-worktree`.
    - If branch protection returned 404, say so in the report.
    - If no verify commands were configured or detected, ask before continuing, and record "no
      verification ran" in the final report. With `--merge`, abort instead.
@@ -209,9 +222,11 @@ report with its reason.
      `reason=unreviewed-accept-merge`. The default level has a band, so this fires with no level
      typed. Dropping `--auto`, or `--rigor thorough`, clears it.
 
-2. If you are on the base branch, cut a topic branch (**never commit on the base branch**). If you
-   are already on a topic branch, do nothing. Name it from the prefixes in the resolved
-   configuration:
+2. Cut the topic branch, then move the run into a work worktree (**never commit on the base
+   branch**). Name a new branch from the prefixes in the resolved configuration.
+
+   Run in place when `--no-worktree` was passed or this checkout is a linked worktree: on the base
+   branch, cut a topic branch; on a topic branch, do nothing. Then go to step 3.
 
    ```bash
    git checkout -b feat/<slug>
@@ -226,6 +241,102 @@ report with its reason.
    git checkout -b fix/<slug> --no-track origin/<base>
    git switch <base> && git pull && git checkout -b fix/<slug>
    ```
+
+   Otherwise work from the invoking checkout, in this order:
+
+   1. Note the start point, the branch's commit before this run: `git rev-parse HEAD`. Name the
+      uncommitted paths this change owns from `git status --porcelain -uall`, both sides of a
+      rename, and leave every other path where it is. An untracked `.revloop.json` is owned only
+      when the request is to add it. If `git diff --cached --name-only` prints a path not named,
+      abort with `reason=staged-unowned` and print those paths: they would travel with the change.
+      Note the ignored additions: the named paths that `git status --porcelain -uall` shows as new
+      in the index (an `A`, or the destination after `->` of an `R` or `C`) and that
+      `git check-ignore --no-index -- <path> [<path>...]` prints, such as a file staged with
+      `git add -f` or the target of `git mv` onto an ignored name. A deletion or a rename's source
+      is never one, even when it matches an ignore rule. Substep 5 stages them again.
+   2. If any path is named, unstage the named ones, move them into a stash entry and check the move:
+
+      ```bash
+      git restore --staged -- <staged-path> [<staged-path>...]   # the named paths that are staged
+      git stash push --all -m "revloop:<branch>" -- <path> [<path>...]
+      git status --porcelain -uall --ignored -- <path> [<path>...]   # must print nothing
+      git stash list -1 --format='%H %gs'                  # the id to carry; the message must be this run's
+      ```
+
+      `--all` with the pathspec also takes a named path that is ignored, such as an addition staged
+      with `git add -f`, which `--include-untracked` leaves behind with exit `0`. If the push exits
+      non-zero, the status prints anything, or the newest entry's message is not this run's, abort
+      with `reason=carry-failed`. The change is still in the checkout; name and keep an entry
+      carrying this run's message.
+
+   3. On a topic branch, release it with `git switch <base>`. If that fails, recover with
+      `reason=checkout-busy`.
+   4. Apply rule 2 of the Field notes paragraph to `.revloop/worktrees/`, which creates
+      `.revloop/.gitignore` when it is missing. Then create the worktree with the block below. `F` is
+      `new` for a branch this step names and `existing` for the branch step 1 found. If it fails,
+      recover with `reason=worktree-refused`.
+   5. Carry the change, if substep 2 made an entry, stage the ignored paths again, and drop the
+      entry by its id once both exit `0`:
+
+      ```bash
+      git -C "<wt>" stash apply <id>   # the drop below runs only when this and the add exit 0
+      git -C "<wt>" add -f -- <ignored-path> [<ignored-path>...]   # only the paths substep 1 noted
+      k=$(git stash list --format='%gd %H' | awk -v id='<id>' '$2 == id { print $1 }') && [ -n "$k" ] && git stash drop "$k"
+      ```
+
+      Staged again, an ignored addition shows in every later status, so step 3 reads it, step 4
+      commits it and step 12's leftover push keeps it. If the apply or that add fails, the change
+      may be partly applied, so neither drop nor recover: abort with `reason=carry-failed` and keep
+      the entry, the worktree and the branch. Report the entry's id and message, that it holds the
+      whole change, and the worktree's path and `git status --porcelain -uall`. Give no command.
+
+   6. `cd` into the worktree. Every later step runs there until step 12 leaves it. Before a write,
+      check `git rev-parse --show-toplevel` if the call may have started elsewhere. Run each `setup`
+      command from step 1's table. If one fails, abort with `reason=setup-failed`.
+
+   To recover, undo what substeps 3 to 5 did, from the invoking checkout: remove a worktree the
+   block made with `git worktree remove`, never `--force`; delete a branch it created with
+   `git branch -d`; switch back to a branch substep 3 released; then, if substep 2 made an entry,
+   `git stash apply <id>`, stage the noted ignored paths again with `git add -f`, and drop the entry
+   as substep 5 does. Then abort with the reason. If any of these fails, stop there and report the
+   entry, the worktree and the branch as they are, with no command.
+
+   A worktree under `.revloop/worktrees/` that this run did not make is another run's, running or
+   interrupted. Never remove it. When the block refuses its path, or git refuses a branch it holds,
+   name it in the report: running the same command inside it resumes that run there, and step 12's
+   kept-worktree bullet says how it is removed once its work is pushed.
+
+   <!-- revloop:block id=work-worktree -->
+
+   ```bash
+   B='<branch>'; F=<new-or-existing>
+   N=revloop-wt-<slug>
+   { case $N in revloop-wt-*[!A-Za-z0-9._-]*|revloop-wt-) false ;; revloop-wt-*) true ;; *) false ;; esac \
+       && case $B in ''|-*|*..*|*[!A-Za-z0-9._/-]*) false ;; *) true ;; esac \
+       && case $F in new|existing) true ;; *) false ;; esac \
+       && T=$(git rev-parse --show-toplevel && printf x) && [ "$(printf '%s' "$T" | wc -l)" -eq 1 ] \
+       && T=${T%x} && T=${T%?} && case $T in //[!/]*) false ;; *) true ;; esac \
+       && R="$T/.revloop" && W="$R/worktrees/$N" \
+       && [ ! -L "$R" ] && [ -d "$R" ] && [ -z "$(git ls-files -- "$R")" ] \
+       && [ ! -L "$R/worktrees" ] && [ ! -e "$W" ] && [ ! -L "$W" ] \
+       && mkdir -p "$R/worktrees" && git check-ignore -q -- "$W"; } \
+     || { echo "revloop: no work worktree may be created here; nothing was created"; false; } \
+     && if [ "$F" = new ]; then git worktree add -b "$B" "$W" HEAD; else git worktree add "$W" "$B"; fi \
+     && echo "WORKTREE_DIR=$W"
+   ```
+
+   - `<branch>` is the topic branch, drawn from `A-Za-z0-9._/-`. `N` is a name, as in step 3's
+     block; the slug says which branch it serves. Run the block from the invoking checkout.
+   - The block checks that `.revloop/` exists as a real directory git tracks nothing under, that the
+     path is free and that git ignores it. It then creates the worktree at `.revloop/worktrees/<N>`,
+     on a new branch from `HEAD` or on the existing branch. Use the worktree only after
+     `WORKTREE_DIR=` prints.
+   - The block records nothing in the ledger, so no fence ever removes a work worktree. Step 12
+     removes it by its path.
+   - A failed check prints `revloop: no work worktree may be created here; nothing was created`. Fix
+     the cause, or run again with `--no-worktree`. Do not create the worktree another way.
+   - `git worktree add` refuses a branch another worktree has checked out. Step 2's release frees the
+     invoking checkout's; any other is the user's to free.
 
 3. Verify the change and read it before pushing.
 
@@ -332,10 +443,13 @@ report with its reason.
 
    **Do not use `git add -A`.** Read `git status --porcelain -uall` and stage each path by name,
    leaving untouched any user change outside the request. Keep `-uall`: without it a new directory
-   is one `?? dir/` line, and staging that line stages everything inside it.
+   is one `?? dir/` line, and staging that line stages everything inside it. A deletion already
+   staged (`D` in the index column, a rename's source included) needs no add: the path is in
+   neither the index nor the tree, so `git add` fails on it. Leave it staged.
 
    ```bash
    git add <path> [<path>...]              # name every path; never -A, never a bare directory
+   git add -f -- <ignored-path>            # only an addition step 2 noted as ignored; a plain add refuses it
    git commit -F <scratch>/message.txt     # the message is a file, so no shell quoting mangles it
    ```
 
@@ -1071,13 +1185,16 @@ report with its reason.
     the push, the reply, the trigger and the wait cannot. **Never hand any of it to an agent that
     inherits this session's context** — Claude Code's `fork` is one — whatever its brief says.
 
-    **Write the brief for a reader who has never seen this file**: the finding, the paths, the
-    verify commands, and "report and stop". Do not name the loop, the round, this procedure or the
-    pull request as something to act on.
+    **Write the brief for a reader who has never seen this file**: the finding, the paths, absolute
+    and inside the work worktree when there is one, that every shell command it runs starts with
+    `cd "<wt>" &&` in a work worktree, the verify commands, and "report and stop". Do not name the
+    loop, the round, this procedure or the pull request as something to act on.
 
     **When it returns, and before step 3, check that it only edited.** Note `git rev-parse HEAD`
     before the hand-off. Afterwards it must print the same commit, `git status --porcelain -uall`
-    must show the change uncommitted, and `git diff --cached --name-only` must print nothing.
+    must show the change uncommitted, and `git diff --cached --name-only` must print nothing. In a
+    work worktree, the invoking checkout's `git status --porcelain -uall` must also print what it
+    printed before.
 
     - **If HEAD moved, there are two runners. Stop the one you started before anything else**, by
       whatever the harness gives you for stopping a session; it may be holding a wait on a trigger
@@ -1177,7 +1294,67 @@ report with its reason.
 
 12. Sweep before you report. Every way this procedure ends prints a report: a convergence, a
     merge, and every `reason=` abort from any step. Run the fence below first, every time. It
-    removes the worktrees this run created.
+    removes the worktrees step 3's block created.
+
+    In a work worktree, run the fence there, and only when this run used step 3's block: that block
+    recorded its worktrees in the work worktree's own git directory, which the removal deletes. There
+    the fence names the work worktree itself `WORKTREE=other`.
+
+    The work worktree is the last thing this step touches. Leave it and remove it after the report
+    and, on a convergence with `--merge`, after the merge phase, whose fences read its branch. An
+    abort in step 2 before `setup-failed` has already recovered and skips this. From the invoking
+    checkout:
+
+    <!-- revloop:block id=work-worktree-remove -->
+
+    ```bash
+    cd "<checkout>"
+    git -C "<wt>" status --porcelain -uall      # anything printed is left over
+    git -C "<wt>" stash push --include-untracked -m "revloop:<branch> leftover"   # only if it was
+    git stash list -1 --format='%H %gs'         # the leftover's id; the message must be this run's
+    git worktree remove "<wt>"                  # never --force
+    ```
+
+    - A leftover entry exists only when the status printed something and the push made one. With
+      none, every rule below skips the part that applies, drops or names an entry.
+    - If the leftover push fails, stop: keep the worktree, name its path and what git printed, and
+      restore nothing. If `git worktree remove` refuses after the push made an entry, put the work
+      back first with `git -C "<wt>" stash apply <id>` and drop the entry as step 2's substep 5 does;
+      if that apply fails, name the entry. Then stop as above. The branch stays checked out in the
+      kept worktree, so the resume is the same command run inside it, never a `git switch` in the
+      invoking checkout. Nothing else removes it. Read the refusal before naming a removal: a plain
+      `git worktree remove <path>` from the invoking checkout works once its work is pushed only
+      when git refused for local changes. For a locked worktree, give `git worktree unlock <path>`
+      first. git never removes a worktree holding submodules without `--force`, so say so: the
+      user runs `git worktree remove --force <path>` after checking it holds nothing unpushed, and
+      this procedure never does.
+    - After `MERGE=ok`, restore nothing, even when the branch still equals step 2's start point:
+      run `git pull --ff-only` in the invoking checkout when it is on the base branch and its
+      `git status --porcelain -uall` prints nothing; otherwise say the local base branch was not
+      updated and print that status, since an edit step 2 left there can block the pull. Delete a
+      branch step 2 created with `git branch -d`. Never `-D`. Name a leftover entry, with no command
+      to apply it.
+    - On any other ending, restore. When `git rev-parse <branch>` still equals step 2's start point,
+      the run changed nothing on the branch: switch the invoking checkout back to a branch step 2
+      released, then apply the leftover entry by its id and drop it as step 2's substep 5 does. If
+      the switch fails, apply nothing. Delete a branch step 2 created with `git branch -d` only after
+      every switch, apply and drop of the restore exits `0`.
+    - When the branch moved, the restore applies nothing: keep the entry and the branch.
+    - Give a recovery or resume command only when the invoking checkout's
+      `git status --porcelain -uall` prints nothing after the restore and no switch, apply or drop
+      of it failed. Then give `git switch <branch> && git stash apply <id>` for a kept entry, and
+      `git switch <branch>` followed by the same command as the resume on an abort that leaves a
+      pushed branch. Otherwise give none, in this step or in [`local-loop.md`](local-loop.md) step
+      11: report the branch, the entry's id and message, and that status in full, and say that the
+      entry stays whole after a failed or partial apply and that the resume follows once the
+      checkout is clean. git refuses a switch over an unmerged index or an edit it would overwrite,
+      a second apply over a partial one fails again, and `--discard-changes` loses work.
+
+    When this run is in place in a linked worktree, run the fence only if this run used step 3's
+    block. Without a ledger the fence prints `reason=inside-worktree`, and the worktree is not this
+    run's to remove. When it is under the main worktree's `.revloop/worktrees/`, say that it stays
+    and how it is removed once its work is pushed, as the kept-worktree bullet above gives it, from
+    the main worktree.
 
     <!-- revloop:fence id=worktree-teardown -->
 
@@ -1280,6 +1457,17 @@ report with its reason.
     - Say everything an earlier step told you to say in the report, including every accepted
       finding with its reason, a reviewer `status` that is not `verified`, and each unexercised
       path the run took.
+    - After the removal, name the work worktree, what its removal printed, any leftover entry kept,
+      and where the invoking checkout is now.
+    - End the run's output, in its last message, with one `RUN=` line, after the report, the merge
+      phase and the removal. Nothing follows it. `head=` is `git rev-parse HEAD` in full, read
+      before the removal; `pr=` is `none` when no pull request exists; `merge=` appears under
+      `--merge` only, as the merge fence's `MERGE=` value or `none` when the fence did not fire.
+
+      ```text
+      RUN=converged pr=106 head=<oid> rounds=3 accepted=2 merge=ok
+      RUN=abort reason=max-rounds pr=106 head=<oid> rounds=5
+      ```
 
     With `--merge` and at least one accepted finding, stop for confirmation before the CI wait and
     list every accepted finding with its rung and where that rung came from. `--auto` never
@@ -1366,11 +1554,21 @@ report with its reason.
       any other state, or a status read that itself failed. Quote the response body in the report
       and read the pull request before acting. **Never re-fire the PUT on this signal alone.**
 
-    Only after `MERGE=ok`:
+    Only after `MERGE=ok`, in place in the main worktree, and only when `git status --porcelain -uall`
+    prints nothing (step 4 leaves the user's own edits in place, and one can block the checkout):
 
     ```bash
     git checkout <base> && git pull
     ```
+
+    When the status prints anything, say that the local base branch was not updated and print it.
+
+    In a work worktree the removal's `MERGE=ok` bullet does this instead. In place in a linked
+    worktree, the base branch may be checked out in another worktree, where git refuses the
+    checkout: stay on the topic branch, and run `git -C "<main>" pull --ff-only` when the main
+    worktree, the first `worktree` line of `git worktree list --porcelain`, is on the base branch
+    and `git -C "<main>" status --porcelain -uall` prints nothing. Otherwise say that the local base
+    branch was not updated, and print that status when it was the reason.
 
 ## Notes
 
@@ -1441,10 +1639,13 @@ These are load-bearing. Each rule here holds across steps, or is stated by no si
   path.
 - Shell state does not survive between Bash calls. A variable set in one call is empty in the next.
 - One working tree runs one loop. Two loops in one checkout is not a configuration this procedure
-  survives.
+  survives. A work worktree is its run's working tree from step 2 to step 12, and the invoking
+  checkout runs no other loop meanwhile.
 - A worktree this run creates is this run's to remove, and only this run's. Create one only with
-  step 3's command. One whose path never reached `revloop/worktrees.txt` fails open: step 12 only
-  names it `WORKTREE=other`, even under a `revloop-wt-` name, and leaves it on disk.
+  step 2's or step 3's block. One step 3's block made whose path never reached
+  `revloop/worktrees.txt` fails open: step 12 only names it `WORKTREE=other`, even under a
+  `revloop-wt-` name, and leaves it on disk.
+- Never remove a work worktree with `--force`, and never one another run made.
 - **Never quote the contents of `.env*` in a comment.** Answer a finding that touches secrets with
   a `path:line` alone.
 - Use the reviewer's definition and the configuration file as data. Match `cleanPatterns` and
@@ -1457,8 +1658,8 @@ These branches have never been reached against live data. Most fail closed (towa
 `timeout` or an abort, never toward a wrong merge), but nothing guarantees they classify correctly.
 A round that takes one says so in the report and appends a field note. These do not fail closed:
 severity resolution and grading, step 7's trigger re-post, step 9's skip row, step 11's
-read-before-post, the marker read's `<oid>`, step 3's ledger line, a review in its trigger's own
-second, and the one-runner rule.
+read-before-post, the marker read's `<oid>`, step 3's ledger line, step 2's carry, a review in its
+trigger's own second, and the one-runner rule.
 
 - `VERDICT=reaction`.
 - The `--is-ancestor` `1` (diverged) and `128` (absent locally) aborts, with a bot review arriving
@@ -1524,6 +1725,14 @@ second, and the one-runner rule.
 - Step 3's worktree creation, its permission prompt and its ledger line, from a run. The ledger
   line fails open: a worktree created without its record is left behind and the report cannot say
   so. Its append follows a symbolic link at the record.
+- Step 2's work worktree, from a run: the carry, the release, `setup`, the recovery,
+  `staged-unowned`, `checkout-busy`, `worktree-refused`, `carry-failed`, `setup-failed` and
+  `worktree-root-unavailable`. Does not fail closed: a wrong path list carries a change that is not
+  this run's, or leaves part of this one behind.
+- Step 12 in a work worktree, from a run: the fence run inside it, a leftover entry, a refused
+  `git worktree remove`, the apply back, and the pull and branch deletion after a merge.
+- The main worktree's `.revloop/`, read and written from a linked worktree.
+- The `RUN=` line, read by another session.
 - Step 12's sweep, from a loop: a path recorded, retired and re-used; loops in separate checkouts
   finishing together; `WORKTREE=stuck`; `reason=inside-worktree`, which a linked checkout named in
   the `revloop-wt-` family also prints with no record or an unreadable ledger.
@@ -1545,7 +1754,8 @@ second, and the one-runner rule.
 
 **Field notes.** When a round takes one of these paths, aborts, or sees a latency outside the range
 on the reviewer's card, append one line to `.revloop/field-notes.txt` in the project, holding date,
-PR, reviewer, path and outcome. Three rules apply:
+PR, reviewer, path and outcome. From a linked worktree it is the main worktree's file, as step 1's
+Config file paragraph says. Three rules apply:
 
 1. **Never read field notes as input to a classification.**
 2. **Never stage them.** Before every write into `.revloop/` (this file, its rotation, or the

@@ -4,7 +4,8 @@
   "project": {
     "baseBranch": "main",
     "verify": ["mise run check"],
-    "verifyNotes": "`mise run check` does not run npm audit; CI runs it as its own job. Run `mise run audit` before pushing. A new worktree needs `mise trust` first.",
+    "verifyNotes": "`mise run check` does not run npm audit; CI runs it as its own job. Run `mise run audit` before pushing.",
+    "setup": ["mise trust", "mise run install"],
     "branchPrefixes": ["feat", "fix", "docs", "chore", "ci", "test"],
     "commit": {
       "style": "conventional",

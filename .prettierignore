@@ -3,3 +3,6 @@ package-lock.json
 
 # Recorded API responses: byte-exact, never reformat.
 tests/fixtures/
+
+# Local to a checkout: field notes, local config and work worktrees.
+.revloop/

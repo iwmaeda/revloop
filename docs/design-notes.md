@@ -142,6 +142,27 @@ and is read.
 The worktree ledger is not in that directory. It lives under the checkout's git directory, where no
 git command reports it.
 
+## Work worktrees
+
+A run takes tens of minutes, most of it waiting. It works in a worktree of its own so that the
+checkout it started from stays free for other work, though not for another loop, and so that the
+fences, which resolve the pull request from the current branch, never read another loop's branch.
+
+- The worktree lives under `.revloop/worktrees/`, inside the checkout. Claude Code keeps a `cd` only
+  within the session's working directories, and `.revloop/.gitignore` already hides the directory
+  from git.
+- The change moves into the worktree instead of being copied, so a merge pulled into the checkout
+  meets no duplicate edit. A run that commits nothing puts it back.
+- The removal never forces. What is left over is stashed first; when that or the removal fails, the
+  worktree stays.
+- A work worktree is in no ledger, so the teardown fence, which forces, never removes one. Another
+  run's fence, or a later run's, would otherwise take an interrupted run's uncommitted change with
+  it. Worktrees for measuring are recorded in the work worktree's own ledger and swept inside it.
+- The carry refuses a staged path the change does not own: a pathspec stash still records the whole
+  index, so the path would travel into the worktree and the next commit.
+- A run started inside a linked worktree stays there. Such a run is already isolated, and nesting a
+  worktree in it would leave the ledger in a git directory the removal deletes.
+
 ## Tests
 
 `tests/extract-fences.sh` extracts the fences from the procedure and runs them against recorded API

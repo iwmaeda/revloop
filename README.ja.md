@@ -39,6 +39,7 @@ AI によるレビューと修正のループを、レビューが収束する�
 | `--rigor <level>`  | すべて          | `standard`         | どこまで厳密に修正するか（後述）                           |
 | `--max-rounds <n>` | すべて          | `--rigor` で決まる | 収束しない場合の打ち切り                                   |
 | `--auto`           | すべて          | off                | 停止点で止まらずに進める（ローカルのレビュアー確認を除く） |
+| `--no-worktree`    | すべて          | off                | 作業用 worktree を作らず、チェックアウトで実行する         |
 | `--merge`          | `remote-*`      | off                | 収束後、CI の green を待ってマージする                     |
 | `--timeout <dur>`  | `remote-*`      | `30m`              | トリガー 1 つあたりの待機上限                              |
 | `--model <name>`   | `local-*`       | `sonnet`           | `{reviewModel}` を含む subprocess レビューのモデル         |

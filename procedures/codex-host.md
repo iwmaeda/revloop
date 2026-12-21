@@ -24,6 +24,8 @@ Claude Code terms map onto Codex. Where it is silent, the procedure applies as w
   Respect the host's policy and any refusal. Do not broaden access merely because `--auto` is set.
 - Use file inspection for `Read`, patches for `Edit` and `Write`, `rg` for `Grep` and `Glob`, and
   the shell for `Bash`.
+- Where the procedure says `cd`, set the working directory of every later command instead: the work
+  worktree from step 2 until step 12 leaves it.
 - Run every fence the procedure fires with `run_in_background` as a foreground shell command instead,
   byte-identical. Re-run the wait fence while its verdict is `pending`. Do not replace a wait with a
   shorter sleep or a single API call.

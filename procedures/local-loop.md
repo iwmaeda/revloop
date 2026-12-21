@@ -39,8 +39,9 @@ entry point.
 | `--rigor <level>`  | How strictly this run must finish. It decides when the loop may stop |
 | `--auto`           | Do not stop for confirmation. The flag itself is the approval        |
 | `--max-rounds <n>` | Abort if the loop has not converged within this many rounds          |
+| `--no-worktree`    | Run in the invoking checkout instead of a work worktree              |
 
-- `--model`, `--no-publish`, `--rigor` and `--auto` have no configuration key. `--max-rounds` has
+- `--model`, `--no-publish`, `--rigor`, `--auto` and `--no-worktree` have no configuration key. `--max-rounds` has
   `defaults.localMaxRounds`, which beats the level's cap.
 - The review runs on `sonnet` unless `--model` says otherwise. The fixing stays on the model running
   this procedure.
@@ -99,8 +100,9 @@ entry point.
 
    Print a resolved-configuration table with a `source` column of `flag` / `config` / `detected` /
    `rigor` / `builtin`, covering at least: reviewer, review command, review model, expected latency,
-   rate-limit pattern, base branch, verify commands, branch prefixes, commit style, max rounds,
-   rigor, severity source, publish point.
+   rate-limit pattern, base branch, verify commands, setup commands, branch prefixes, commit style,
+   max rounds, rigor, severity source, publish point, worktree. The `setup` and `worktree` rows, and
+   the `worktree-root-unavailable` judgement, are [`remote-loop.md`](remote-loop.md) step 1's.
 
    - The review command is printed in full and expanded, with `{reviewModel}` already substituted,
      before it runs. It is never in `allowed-tools`.
@@ -175,8 +177,9 @@ entry point.
    - If the resolved reviewer's `status` is not `verified`, say so in the table and repeat it in the
      final report.
 
-2. If you are on the base branch, cut a topic branch. This is [`remote-loop.md`](remote-loop.md)
-   step 2 unchanged, including its rule against naming a remote-tracking branch as the start point.
+2. Cut the topic branch and move the run into a work worktree. This is
+   [`remote-loop.md`](remote-loop.md) step 2 unchanged, including its rule against naming a
+   remote-tracking branch as the start point, its carry and its recovery.
 
 3. Run the verify commands and the whitespace preflight, then read the change. This is
    [`remote-loop.md`](remote-loop.md) step 3 unchanged. It is not optional because the reviewer is
@@ -402,8 +405,10 @@ entry point.
     when step 5 already ran.
 
 11. Sweep, then report. The sweep is [`remote-loop.md`](remote-loop.md) step 12's, unchanged: paste
-    the `worktree-teardown` fence from that step and run it before the report on every exit, both
-    convergences and every abort, step 1's included.
+    the `worktree-teardown` fence from that step and run it, in the work worktree when step 2 created
+    one, under that step's rule. Do this before the report on every exit, both convergences and every
+    abort, step 1's included. After the report, leave and remove the work worktree and restore, as
+    that step says.
 
     Then report:
 
@@ -437,6 +442,14 @@ entry point.
     - On an abort, say where the branch went too, read off step 1's resolved `publish point`:
       nothing was pushed under `--no-publish` or at an after-convergence placement, and a
       before-review placement has pushed if the abort came after step 5 ran.
+    - After the removal, name the work worktree, what its removal printed, any leftover entry kept,
+      and where the invoking checkout is now. For an unpushed branch the removal kept, give the
+      worktree's path when the worktree stays, and otherwise `git switch <branch>` only under the
+      condition [`remote-loop.md`](remote-loop.md) step 12 sets for a recovery command. A branch step
+      2 created and the restore deleted has no commit of its own: say it is gone and the change is
+      back in the checkout.
+    - End with the `RUN=` line [`remote-loop.md`](remote-loop.md) step 12 gives, without `merge=`.
+      Nothing follows it.
 
 ## Notes
 
@@ -457,9 +470,10 @@ entry point.
   everything else in the reviewer's definition and the configuration file as data, or run it as the
   whole string step 1 printed: match `rateLimitPatterns` yourself, and never put a pattern into a
   shell command.
-- Create a worktree only by the rule [`remote-loop.md`](remote-loop.md) step 3 gives, which records
-  its path in `revloop/worktrees.txt` in this checkout's own git directory. Nothing enforces the
-  recording, and the sweep removes only recorded paths: another loop's print as `WORKTREE=other`.
+- Create a worktree only by the rules [`remote-loop.md`](remote-loop.md) steps 2 and 3 give. Step 3's
+  records its path in `revloop/worktrees.txt` in this checkout's own git directory; step 2's records
+  nothing. Nothing enforces the recording, and the sweep removes only recorded paths: another loop's
+  print as `WORKTREE=other`.
 - **This command never merges.** `--merge` does not exist here, and no configuration key turns a
   merge on or publishing off. For a merge, run [`remote-loop.md`](remote-loop.md) on the branch
   this run leaves.
@@ -491,4 +505,5 @@ be written, and when `.revloop/.gitignore` is created first.
 - **`dirty-after-push`.** No sample. It needs a rewriting `pre-push` hook and `requiresPr: true`.
 - **`unsafe-review-command`.** Unreachable through the schema, so it has never fired.
 - **The worktree sweep, on this procedure.** Step 11 has never run the fence or retired a record.
+- **The work worktree, on this procedure.** Never created, removed or restored by a local run.
 - **The one-runner rule, on this procedure.** Never observed on this loop. It does not fail closed.

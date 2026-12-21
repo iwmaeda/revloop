@@ -79,6 +79,7 @@ for f in "${CMDS[@]}"; do
       ;;
   esac
   expect "$name offers --rigor" "$(hasflag "$body" '--rigor')" YES
+  expect "$name offers --no-worktree" "$(hasflag "$body" '--no-worktree')" YES
   # Removed flags stay removed.
   refute "$name names no --reviewer"       "$(hasflag "$body" '--reviewer')"       YES
   refute "$name names no --review-model"   "$(hasflag "$body" '--review-model')"   YES

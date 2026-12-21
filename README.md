@@ -39,6 +39,7 @@ comments. The local commands post no comments and never merge.
 | `--rigor <level>`  | all             | `standard`   | How strictly the run must finish (see below)                        |
 | `--max-rounds <n>` | all             | by `--rigor` | Abort if the loop has not converged by then                         |
 | `--auto`           | all             | off          | Run through the stop points, except a local reviewer's confirmation |
+| `--no-worktree`    | all             | off          | Run in the checkout instead of a work worktree                      |
 | `--merge`          | `remote-*`      | off          | After convergence, wait for green CI and merge                      |
 | `--timeout <dur>`  | `remote-*`      | `30m`        | Cap on waiting for one trigger's verdict                            |
 | `--model <name>`   | `local-*`       | `sonnet`     | The model a subprocess review with `{reviewModel}` runs on          |

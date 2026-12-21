@@ -41,6 +41,7 @@ Parse them against this table and reject any flag that is not in it.
 | `--rigor <level>`  | `standard` | How strictly the run must finish. See `procedures/rigor-levels.md` |
 | `--max-rounds <n>` | `5`        | Abort if the loop has not converged within this many rounds        |
 | `--timeout <dur>`  | `30m`      | Cap on waiting for one trigger's verdict                           |
+| `--no-worktree`    | off        | Run in this checkout instead of a work worktree                    |
 
 `--max-rounds` and `--timeout` may also come from `.revloop.json`, as `defaults.maxRounds` and
 `defaults.timeout`. The other flags have no configuration key. The `--max-rounds` default shown is

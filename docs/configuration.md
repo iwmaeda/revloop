@@ -81,11 +81,16 @@ The `source` column of the step 1 table is `flag`, `config`, `detected`, `rigor`
 | `baseBranch`       | Pull-request base. `null` means detect                     |
 | `verify`           | Commands run before pushing. Write them as CI invokes them |
 | `verifyNotes`      | What CI runs that `verify` does not                        |
+| `setup`            | Commands run once in a new work worktree, before verify    |
 | `branchPrefixes`   | Allowed topic-branch prefixes                              |
 | `pr.titleLanguage` | Language for the pull-request title                        |
 
 An umbrella check command often does not cover everything CI runs. Name the gap in `verifyNotes` so
 the loop closes it before pushing; a red CI costs a review round.
+
+A work worktree starts without installed dependencies, build output or a trusted toolchain. Put what
+`verify` needs there in `setup`, for example `["mise trust", "mise run install"]` or `["npm ci"]`.
+Step 1 prints the commands before they run. See [Work worktrees](#work-worktrees).
 
 ### `project.commit`
 
@@ -117,16 +122,45 @@ A round that re-posts its trigger waits about twice `timeout`, each attempt roun
 
 ## What is deliberately not configurable
 
-`--merge`, `--auto`, `--rigor` and `--config` are flags only. This file comes from the repository you
-are working in, including one you just cloned, so it cannot turn on merging, remove a confirmation,
-lower the review bar or choose the reviewer. `--model` has no key because its value is interpolated
-into a command line, and `--no-publish` has none because a key that only turns publishing off grants
-nothing and nobody has asked for one. The reviewer is chosen by the command you type.
+`--merge`, `--auto`, `--rigor`, `--config` and `--no-worktree` are flags only. This file comes from
+the repository you are working in, including one you just cloned, so it cannot turn on merging,
+remove a confirmation, lower the review bar or choose the reviewer. `--model` has no key because its
+value is interpolated into a command line, and `--no-publish` has none because a key that only turns
+publishing off grants nothing and nobody has asked for one. The reviewer is chosen by the command you type.
 
 Also fixed in the `remote-*` commands: the merge method (a merge commit), the CI check before a
 merge, which endpoints the wait reads, the interim-comment patterns inside the wait fence, the round
 number (counted from the trigger markers on the pull request) and the retry budget (one re-post per
 round).
+
+## Work worktrees
+
+A run works in a git worktree of its own, at `.revloop/worktrees/revloop-wt-<slug>` inside the
+checkout, and removes it on every ending. `--no-worktree` keeps the run in the checkout.
+
+| Situation                                     | Behaviour                                                         |
+| --------------------------------------------- | ----------------------------------------------------------------- |
+| Uncommitted changes in the checkout           | The ones the change owns move into the worktree, unstaged         |
+| A staged path the change does not own         | Abort (`staged-unowned`); unstage or commit it first              |
+| Started on a topic branch                     | The checkout switches to the base branch to free the branch       |
+| Creating the worktree fails                   | The change goes back to the checkout, then the run aborts         |
+| Applying the change in the worktree fails     | The worktree and the stash entry stay, and the report names both  |
+| The run makes no commit and does not merge    | The checkout goes back to where it was, with the change           |
+| The run leaves uncommitted work after commits | It is kept as a stash entry named `revloop:<branch> leftover`     |
+| The leftover cannot be stashed or removed     | The worktree stays, and the report names it                       |
+| A merge                                       | A clean checkout pulls the base branch; a branch the run cut goes |
+| Started inside a linked worktree              | The run stays there                                               |
+| git tracks a file under `.revloop/`           | Abort (`worktree-root-unavailable`); use `--no-worktree`          |
+
+No fence removes a work worktree, so an interrupted run's worktree stays with its change. Running
+the same command inside it resumes that run there; `git worktree remove <path>` removes it.
+
+Inside a linked worktree, `.revloop/config.txt`, `.revloop/config.json` and the field notes are read
+from the main worktree's `.revloop/`. `.revloop.json` is read from the working tree.
+
+A formatter or linter that reads only the top-level `.gitignore`, such as prettier or markdownlint
+with `--dot`, reaches `.revloop/worktrees/` while a run is under way. Add `.revloop/` to its ignore
+file.
 
 ## The rigor level
 
