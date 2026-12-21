@@ -227,7 +227,7 @@ OUT=$(create "$A" feat/u new u)
 WU="$A/.revloop/worktrees/revloop-wt-u"
 printf 'theirs\n' > "$WU/a.txt"; git -C "$WU" -c user.email=t@example.com -c user.name=t commit -q -am theirs
 printf 'ours\n' > "$A/a.txt"; git -C "$A" -c user.email=t@example.com -c user.name=t commit -q -am ours
-git -C "$WU" merge -q main >/dev/null 2>&1
+git -C "$WU" -c user.email=t@example.com -c user.name=t merge -q main >/dev/null 2>&1
 expect "a conflicted merge leaves an unmerged path" "$(git -C "$WU" status --porcelain)" "UU a.txt"
 OUT=$(remove "$A" "$WU" feat/u)
 same   "a worktree whose leftovers cannot be stashed stays" "$(test -d "$WU" && echo PRESENT)" "PRESENT"
