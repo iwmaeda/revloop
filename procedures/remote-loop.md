@@ -1297,10 +1297,14 @@ report with its reason.
     git worktree remove "<wt>"                  # never --force
     ```
 
-    - If the leftover push fails or `git worktree remove` refuses, stop: keep the worktree, name its
-      path and what git printed, and restore nothing. Nothing else removes it. The branch stays
-      checked out there, so the resume is the same command run inside that worktree, never a
-      `git switch` in the invoking checkout.
+    - A leftover entry exists only when the status printed something and the push made one. With
+      none, every rule below skips the part that applies, drops or names an entry.
+    - If the leftover push fails, stop: keep the worktree, name its path and what git printed, and
+      restore nothing. If `git worktree remove` refuses after the push made an entry, put the work
+      back first with `git -C "<wt>" stash apply <id>` and drop the entry as step 2's substep 5 does;
+      if that apply fails, name the entry. Then stop as above. The branch stays checked out in the
+      kept worktree, so the resume is the same command run inside it, never a `git switch` in the
+      invoking checkout. Nothing else removes it.
     - After `MERGE=ok`, restore nothing, even when the branch still equals step 2's start point:
       run `git pull --ff-only` in the invoking checkout when it is on the base branch, and delete a
       branch step 2 created with `git branch -d`. Never `-D`. Name a leftover entry, with no command
@@ -1309,18 +1313,17 @@ report with its reason.
       the run changed nothing on the branch: switch the invoking checkout back to a branch step 2
       released, then apply the leftover entry by its id and drop it as step 2's substep 5 does. If
       the switch fails, apply nothing. Delete a branch step 2 created with `git branch -d` only after
-      that apply and drop succeed.
-    - Otherwise, or when that switch or apply fails, keep the entry and the branch, and report the
-      entry's id and its message. When `git status --porcelain` in the invoking checkout shows an
-      unmerged path, the apply stopped partway: say so, name the paths, and say to resolve them
-      there and then `git stash drop` the entry. Otherwise report
-      `git switch <branch> && git stash apply <id>`.
-    - On an abort that leaves a pushed branch and a removed worktree, say in the report how to
-      resume: `git switch <branch>` in the invoking checkout and run the same command again.
-    - An unmerged path the restore left overrides every switch command this step and
-      [`local-loop.md`](local-loop.md) step 11 would give, the resume included: git refuses a switch
-      over an unmerged index, and `--discard-changes` would lose the leftovers. Give only the
-      resolve-then-drop recovery, and say the resume follows it.
+      every switch, apply and drop of the restore exits `0`.
+    - When the branch moved, the restore applies nothing: keep the entry and the branch.
+    - Give a recovery or resume command only when the invoking checkout's
+      `git status --porcelain -uall` prints nothing after the restore and no switch, apply or drop
+      of it failed. Then give `git switch <branch> && git stash apply <id>` for a kept entry, and
+      `git switch <branch>` followed by the same command as the resume on an abort that leaves a
+      pushed branch. Otherwise give none, in this step or in [`local-loop.md`](local-loop.md) step
+      11: report the branch, the entry's id and message, and that status in full, and say that the
+      entry stays whole after a failed or partial apply and that the resume follows once the
+      checkout is clean. git refuses a switch over an unmerged index or an edit it would overwrite,
+      a second apply over a partial one fails again, and `--discard-changes` loses work.
 
     When this run is in place in a linked worktree, run the fence only if this run used step 3's
     block. Without a ledger the fence prints `reason=inside-worktree`, and the worktree is not this
