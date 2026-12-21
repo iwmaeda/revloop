@@ -31,6 +31,8 @@ Fences: none changed.
   read from the main worktree's `.revloop/`.
 - After a merge from a work worktree, the checkout pulls the base branch and a branch the run cut is
   deleted.
+- Field notes rotate at 500 lines by a rename to a unique name, never a copy or a truncation, and
+  only the newest two retired files are kept.
 - Development: `.revloop/` is excluded from prettier and markdownlint, and `.revloop.json` sets
   `setup`.
 

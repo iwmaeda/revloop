@@ -196,7 +196,9 @@ The flags are the run's, parsed and checked by step 1. `--merge` and `--auto` ac
   [`remote-loop.md`](remote-loop.md) has it retry once.
 - `n` children trigger the same reviewer at once and can exhaust its quota. Such a child ends with
   `reason=reviewer-rate-limited`; a later run takes the pull request again.
-- Children append field notes to the main worktree's `.revloop/field-notes.txt`, one line at a time.
+- Children append field notes to the main worktree's `.revloop/field-notes.txt`, one `>>` write a
+  line, and rotate it only by the rename rule 3 of the Field notes paragraph of
+  [`remote-loop.md`](remote-loop.md) gives.
 - A merge built in step 8 tests the merge result with the verify commands only. It cannot see a
   conflict they do not cover.
 

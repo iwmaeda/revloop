@@ -18,6 +18,7 @@ if [ ! -f "$P" ]; then
 fi
 # The prose wraps at 100 columns and expect matches within a line.
 FLAT=$(tr '\n' ' ' < "$P" | tr -s ' ')
+RFLAT0=$(tr '\n' ' ' < "$R" | tr -s ' ')
 
 # --- who does what ---
 expect "the parent runs no loop"                 "$FLAT" '**This session runs no loop.**'
@@ -42,6 +43,8 @@ expect "a child's ledger is swept before removal" "$FLAT" 'revloop/worktrees.txt
 expect "a child gets --config as an absolute path" "$FLAT" 'add it as an absolute path into this checkout'
 expect "a merge worktree goes in the child's ledger" "$FLAT" "run with \`<wt>\` as the working directory so that \`<wt>\`'s own ledger records it"
 expect "the checkout's ledger is never swept"    "$FLAT" 'Never run the `worktree-teardown` fence from this checkout'
+expect "children rotate field notes only by rename" "$FLAT" 'rotate it only by the rename rule 3 of the Field notes paragraph'
+expect "the rule says a rename, never a truncate" "$RFLAT0" 'never by copying or truncating it'
 refute "nor is a sweep from the checkout asked"  "$FLAT" 'Then run the `worktree-teardown` fence from this checkout'
 
 # --- the exclusions ---

@@ -69,6 +69,30 @@ populate() { # populate <checkout> -- the two files a run writes
 R=$(new_repo plain)
 populate "$R"
 
+# --- field-note rotation: a rename, so a racing append is never lost ---------
+ROTATE=$(awk '
+  index($0, "revloop:block id=field-notes-rotate ") { armed = 1; next }
+  armed && !opened { l = $0; sub(/^[ \t]*/, "", l); if (l == "```bash") { match($0, /^[ \t]*/); ind = RLENGTH; opened = 1 }; next }
+  opened { l = $0; sub(/^[ \t]*/, "", l); if (l == "```") exit; print substr($0, ind + 1) }
+' "$SRC")
+expect "the rotation block is found"     "$ROTATE" "mv -- .revloop/field-notes.txt"
+refute "rotation never truncates"        "$ROTATE" "> .revloop/field-notes.txt"
+refute "nor copies"                      "$ROTATE" "cp "
+RT=$(new_repo rotate); mkdir "$RT/.revloop"; printf '%s\n' "$BODY" > "$RT/.revloop/.gitignore"
+seq 1 500 | sed 's/^/note /' > "$RT/.revloop/field-notes.txt"
+# A sibling holds the file open for append across the rename.
+exec 9>> "$RT/.revloop/field-notes.txt"
+( cd "$RT" && bash -c "$ROTATE" ); rc=$?
+same "the rotation exits 0"              "$rc" "0"
+printf 'sibling\n' >&9; exec 9>&-
+printf 'after\n' >> "$RT/.revloop/field-notes.txt"
+RET=$(find "$RT/.revloop" -maxdepth 1 -type f -name 'field-notes.*.txt' -printf '%f\n' | grep -E '^field-notes\.[0-9]{8}T[0-9]{6}Z\.[0-9]+\.txt$')
+same "one retired file, uniquely named"  "$(printf '%s\n' "$RET" | grep -c .)" "1"
+same "it keeps every line and the racing append" "$(wc -l < "$RT/.revloop/$RET" | tr -d ' ')" "501"
+same "the racing append is its last line" "$(tail -1 "$RT/.revloop/$RET")" "sibling"
+same "a later append starts a live file" "$(cat "$RT/.revloop/field-notes.txt")" "after"
+same "git ignores the retired file"      "$(git -C "$RT" check-ignore -q -- ".revloop/$RET"; printf '%s' "$?")" "0"
+
 # --- baseline: without the ignore file both reads list the files ---
 expect "without it, status -uall lists the notes"       "$(git -C "$R" status --porcelain -uall)"          "?? .revloop/field-notes.txt"
 expect "without it, ls-files -o lists the grading input" "$(git -C "$R" ls-files -o --exclude-standard)" ".revloop/grading-input.txt"

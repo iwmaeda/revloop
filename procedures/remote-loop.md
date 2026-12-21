@@ -1765,4 +1765,14 @@ Config file paragraph says. Three rules apply:
    way the report says which question refused, prints what `git ls-files` printed if it was the
    first, and quotes `.revloop/.gitignore` if there is one.
 
-3. **Cap them.** One line per event, rotated at 500 lines.
+3. **Cap them.** One line per event, appended with one `>>` write. At 500 lines, rotate by renaming
+   the file to a name no other run picks, never by copying or truncating it: runs in sibling
+   worktrees append to the same file, and an append that races the rename lands whole in the live
+   file or the retired one. Ask rule 2's third question of the new name first. Delete retired files
+   beyond the newest two.
+
+   <!-- revloop:block id=field-notes-rotate -->
+
+   ```bash
+   mv -- .revloop/field-notes.txt ".revloop/field-notes.$(date -u +%Y%m%dT%H%M%SZ).$$.txt"
+   ```
