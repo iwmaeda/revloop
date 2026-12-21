@@ -249,10 +249,11 @@ report with its reason.
       rename, and leave every other path where it is. An untracked `.revloop.json` is owned only
       when the request is to add it. If `git diff --cached --name-only` prints a path not named,
       abort with `reason=staged-unowned` and print those paths: they would travel with the change.
-      Note the ignored additions: the named paths that `git status --porcelain -uall` shows as added
-      (`A` in the index column) and `git check-ignore --no-index -- <path> [<path>...]` prints, such
-      as a file staged with `git add -f`. A deletion or a rename's source is never one, even when it
-      matches an ignore rule. Substep 5 stages them again.
+      Note the ignored additions: the named paths that `git status --porcelain -uall` shows as new
+      in the index (an `A`, or the destination after `->` of an `R` or `C`) and that
+      `git check-ignore --no-index -- <path> [<path>...]` prints, such as a file staged with
+      `git add -f` or the target of `git mv` onto an ignored name. A deletion or a rename's source
+      is never one, even when it matches an ignore rule. Substep 5 stages them again.
    2. If any path is named, unstage the named ones, move them into a stash entry and check the move:
 
       ```bash

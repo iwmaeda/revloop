@@ -216,6 +216,24 @@ same "only the addition is noted"              "$NOTED" "node_modules/added.js"
 git -C "$D" add node_modules/gone.js 2>/dev/null; RC=$?
 same "git add fails on a staged deletion"      "$RC" "128"
 
+# A rename onto an ignored name: porcelain shows R, and its destination is new in
+# the index, so step 2 notes it with the additions; the source never is.
+N=$(new_repo ignored-rename)
+mkdir -p "$N/node_modules"; git -C "$N" mv -f a.txt node_modules/renamed.js
+same "porcelain shows the rename as R" "$(git -C "$N" status --porcelain -uall)" "R  a.txt -> node_modules/renamed.js"
+NOTED=$(git -C "$N" status --porcelain -uall | while IFS= read -r l; do
+  case "$l" in A\ *) p=${l#???};; [RC]\ *) p=${l#* -> };; *) continue;; esac
+  git -C "$N" check-ignore --no-index -- "$p"; done)
+same "the destination is noted, the source not" "$NOTED" "node_modules/renamed.js"
+git -C "$N" restore --staged -- a.txt node_modules/renamed.js
+git -C "$N" stash push -q --all -m "revloop:feat/n" -- a.txt node_modules/renamed.js
+OUT=$(create "$N" feat/n new n)
+WN="$N/.revloop/worktrees/revloop-wt-n"
+git -C "$WN" stash apply -q "$(git -C "$N" stash list -1 --format=%H)"
+same "applied, the destination is invisible"    "$(git -C "$WN" status --porcelain -uall)" " D a.txt"
+git -C "$WN" add -f -- node_modules/renamed.js
+same "staged again, it shows as an addition"    "$(git -C "$WN" status --porcelain -uall | sort | tr '\n' ' ')" " D a.txt A  node_modules/renamed.js "
+
 # --- the fence and a work worktree -------------------------------------------
 # The block records nothing, so the checkout's fence names a dirty work
 # worktree another's and leaves it with its change.
