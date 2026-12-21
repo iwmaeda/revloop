@@ -147,11 +147,12 @@ The flags are the run's, parsed and checked by step 1. `--merge` and `--auto` ac
       ```
 
       If a file is on both lists, skip the pull request as `base-overlap`. Otherwise build the
-      merge in a worktree `<mt>` made with step 3's block of [`remote-loop.md`](remote-loop.md) at
-      `<head>`: run `git -C "<mt>" merge --no-ff --no-edit "origin/<base>"`, then the `setup` and
-      verify commands in `<mt>`. Skip as `base-conflict` if the merge stops, or `merge-result-red`
-      if a command fails. Then `git worktree remove "<mt>"`; step 9's fence removes it if that
-      refuses. Nothing from it is pushed.
+      merge in a worktree `<mt>` made at `<head>` with step 3's block of
+      [`remote-loop.md`](remote-loop.md), run with `<wt>` as the working directory so that `<wt>`'s
+      own ledger records it. Run `git -C "<mt>" merge --no-ff --no-edit "origin/<base>"`, then the
+      `setup` and verify commands in `<mt>`. Skip as `base-conflict` if the merge stops, or
+      `merge-result-red` if a command fails. Then `git worktree remove "<mt>"`; step 9's fence
+      removes it if that refuses. Nothing from it is pushed.
 
    3. `cd "<wt>"`, then run, in this order and as [`remote-loop.md`](remote-loop.md) step 12 fires
       them, its `wait-ci` fence, its step 9 active-marks read with the pull request's `opened=`, and
@@ -175,7 +176,8 @@ The flags are the run's, parsed and checked by step 1. `--merge` and `--auto` ac
      worktree and name it. A leftover entry stays and is reported, since there is nothing to restore.
    - Delete a branch step 5 created whose pull request merged, with `git branch -d`, never `-D`.
 
-   Then run the `worktree-teardown` fence from this checkout, for step 8's worktrees.
+   Never run the `worktree-teardown` fence from this checkout: its ledger can list another run's
+   worktrees. Step 8's worktrees are in their `<wt>`'s ledger, which the first bullet sweeps.
 
 10. Report:
 

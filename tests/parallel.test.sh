@@ -40,6 +40,9 @@ expect "the marks are read after the CI wait"    "$FLAT" "its \`wait-ci\` fence,
 expect "the merge stop shows each child's report" "$FLAT" "show its child's report"
 expect "a child's ledger is swept before removal" "$FLAT" 'revloop/worktrees.txt`, run the `worktree-teardown` fence'
 expect "a child gets --config as an absolute path" "$FLAT" 'add it as an absolute path into this checkout'
+expect "a merge worktree goes in the child's ledger" "$FLAT" "run with \`<wt>\` as the working directory so that \`<wt>\`'s own ledger records it"
+expect "the checkout's ledger is never swept"    "$FLAT" 'Never run the `worktree-teardown` fence from this checkout'
+refute "nor is a sweep from the checkout asked"  "$FLAT" 'Then run the `worktree-teardown` fence from this checkout'
 
 # --- the exclusions ---
 for r in fork-head draft stacked not-yours checked-out conflicts mergeability-unknown local-diverged 'overlaps #<m>' next-run; do
