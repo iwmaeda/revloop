@@ -566,8 +566,8 @@ report with its reason.
       git merge-base HEAD MERGE_HEAD                  # <mb>
       git ls-files -u -- <path>                       # mode 160000 is a submodule, 120000 a symbolic link
       git cat-file blob :<n>:<path> | head -c 8000 | tr -d -c '\000' | wc -c   # per stage 1-3: >0 is binary
-      git diff --no-relative --no-color --text --no-textconv --no-ext-diff <mb> HEAD -- <path>        # the branch's side
-      git diff --no-relative --no-color --text --no-textconv --no-ext-diff <mb> MERGE_HEAD -- <path>  # the target's side
+      git diff -O/dev/null --no-relative --no-color --text --no-textconv --no-ext-diff <mb> HEAD -- <path>        # the branch's side
+      git diff -O/dev/null --no-relative --no-color --text --no-textconv --no-ext-diff <mb> MERGE_HEAD -- <path>  # the target's side
       git log --oneline <mb>..MERGE_HEAD -- <path>
       ```
 
@@ -579,7 +579,7 @@ report with its reason.
    3. Run the verify commands from the resolved table on the result and fix anything red. That fix
       goes into the merge commit.
    4. Unless `--auto`, stop for confirmation before staging. Show each conflicted path with one line
-      on how it was resolved, `git diff --no-relative --no-color --text --no-textconv --no-ext-diff -- <path>`
+      on how it was resolved, `git diff -O/dev/null --no-relative --no-color --text --no-textconv --no-ext-diff -- <path>`
       over the conflicted paths (while they
       are unstaged, a combined diff against both sides: the resolution), any fix the verify needed,
       and the verify results. If the confirmation is refused, abort with
@@ -602,7 +602,7 @@ report with its reason.
       ```bash
       export GIT_NO_REPLACE_OBJECTS=1
       cd "$(git rev-parse --show-toplevel)" &&
-        git diff --cached --no-relative --check MERGE_HEAD -- <edited-path> [<edited-path>...] && {
+        git diff -O/dev/null --cached --no-relative --check MERGE_HEAD -- <edited-path> [<edited-path>...] && {
         m='^([<>|]{7,}( |$)|={7,}$)'; bad=0
         for p in <edited-path> [<edited-path>...]; do
           if ! c=$(git cat-file blob ":0:$p" 2>/dev/null); then

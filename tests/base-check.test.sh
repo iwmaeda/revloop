@@ -43,7 +43,7 @@ extract() { # extract <kind> <id> -> the ```bash fence after `revloop:<kind> id=
 BLOCK=$(extract block base-check) || exit 1
 CHECK=$(extract check merge-markers) || exit 1
 expect "the block is found"      "$BLOCK" "git merge -s ort --no-commit --no-ff"
-expect "the check is found"      "$CHECK" "git diff --cached --no-relative --check MERGE_HEAD"
+expect "the check is found"      "$CHECK" "git diff -O/dev/null --cached --no-relative --check MERGE_HEAD"
 refute "the block never rebases" "$BLOCK" "rebase"
 refute "the block never pushes"  "$BLOCK" "git push"
 refute "the block never commits" "$BLOCK" "git commit"
@@ -319,6 +319,19 @@ refute "a leftover marker outside the subdirectory fails the check" "$(check "$W
 git -C "$W" merge --abort
 
 expect "the overlap lists use plumbing diff-tree" "$(tr '\n' ' ' < "$ROOT/procedures/parallel.md" | tr -s ' ')" 'git diff-tree -r --no-renames --ignore-submodules=none --name-only'
+
+# A diff.orderFile naming a missing file neither rejects a valid resolution
+# nor hides a leftover marker.
+W=$(textual order-file-check)
+git -C "$W" config diff.orderFile "$TMP/missing-order-file"
+block "$W" main >/dev/null
+printf 'a branch\na base\n' > "$W/f.txt"; git -C "$W" add f.txt
+same   "a valid resolution passes under a missing diff.orderFile" "$(check "$W" f.txt)" "rc=0"
+printf '<<<<<<< HEAD\na branch\n=======\na base\n>>>>>>> x\n' > "$W/f.txt"; git -C "$W" add f.txt
+refute "and a leftover marker still fails"     "$(check "$W" f.txt)" "rc=0"
+RS=$(sed -n '/git diff -O\/dev\/null --no-relative --no-color --text --no-textconv --no-ext-diff <mb> HEAD/p' "$SRC")
+expect "the side reads override the order file" "$RS" "git diff -O/dev/null --no-relative"
+refute "no porcelain diff in step 5 omits it"  "$(sed -n '/revloop:block id=base-check/,/The next trigger.s review reads/p' "$SRC" | grep -E '(^|[^-])git diff ' | grep -v -- '-O/dev/null')" "git diff"
 
 # A setext underline that a side holds is no leftover marker.
 W=$(new_pair setext)
