@@ -145,8 +145,9 @@ The flags are the run's, parsed and checked by step 1. `--merge` and `--auto` ac
       ```bash
       export GIT_NO_REPLACE_OBJECTS=1                 # in the same call as the reads below
       git fetch -q origin "+refs/heads/<base>:refs/remotes/origin/<base>"
-      git diff --name-only "$(git merge-base refs/remotes/origin/<base> "<head>")" refs/remotes/origin/<base>
-      git diff --name-only "$(git merge-base refs/remotes/origin/<base> "<head>")" "<head>"
+      mb=$(git merge-base refs/remotes/origin/<base> "<head>")
+      git diff --no-color --ignore-submodules=none --name-only "$mb" refs/remotes/origin/<base>
+      git diff --no-color --ignore-submodules=none --name-only "$mb" "<head>"
       ```
 
       If a file is on both lists, skip the pull request as `base-overlap`. Otherwise verify the
@@ -167,13 +168,17 @@ The flags are the run's, parsed and checked by step 1. `--merge` and `--auto` ac
       `merge-ref-stale` if it still differs. Then make a worktree `<mt>` at `merge=` with step 3's
       block of [`remote-loop.md`](remote-loop.md), run with `<wt>` as the working directory so that
       `<wt>`'s own ledger records it and with `GIT_NO_REPLACE_OBJECTS=1` exported in the same call.
-      Check that `<mt>` holds GitHub's tree before verifying it, and skip as `merge-ref-stale` if
-      not:
+      Check that `<mt>`'s index holds GitHub's tree before verifying it, and skip as
+      `merge-ref-stale` if not. The check compares objects, so no diff, submodule or file-mode
+      setting changes its answer:
 
       ```bash
-      export GIT_NO_REPLACE_OBJECTS=1                 # in the same call as the line below
-      git -C "<mt>" diff --quiet --no-ext-diff --no-textconv "<merge>"   # exit 0: the tree is GitHub's
+      export GIT_NO_REPLACE_OBJECTS=1                 # in the same call as the lines below
+      [ "$(git -C "<mt>" write-tree)" = "$(git rev-parse "<merge>^{tree}")" ] && echo tree=github
       ```
+
+      The worktree's files are checked out through the repository's own filters and attributes,
+      as every local verify run is.
 
       Then run the `setup` and verify commands in `<mt>`. Skip as `merge-result-red` if a command
       fails. Then `git worktree remove "<mt>"`; step 9's fence

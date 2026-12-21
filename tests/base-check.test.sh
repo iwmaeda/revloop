@@ -274,6 +274,24 @@ OUT=$(check "$W" f.txt)
 refute "a 32-character marker under -diff fails the check" "$OUT" "rc=0"
 expect "and its line is named"                 "$OUT" "f.txt: +<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<< HEAD"
 
+# Color forced on does not hide the markers from the scan.
+W=$(textual marker-color)
+printf 'f.txt conflict-marker-size=32 -diff\n' > "$W/.git/info/attributes"
+git -C "$W" config color.ui always
+block "$W" main >/dev/null
+git -C "$W" add f.txt
+refute "color.ui=always does not pass a leftover marker" "$(check "$W" f.txt)" "rc=0"
+
+# A diff policy that calls text binary does not make the content probe say binary.
+W=$(textual binary-policy)
+printf 'f.txt diff=bin\n' > "$W/.git/info/attributes"
+git -C "$W" config diff.bin.binary true
+block "$W" main >/dev/null
+for n in 1 2 3; do
+  same "stage $n of a text conflict reads as text" "$(git -C "$W" cat-file blob ":$n:f.txt" | head -c 8000 | tr -d -c '\000' | wc -c | tr -d ' ')" "0"
+done
+git -C "$W" merge --abort
+
 # A setext underline that a side holds is no leftover marker.
 W=$(new_pair setext)
 printf 'Title\n========\na branch\n' > "$W/f.txt"; git -C "$W" commit -q -am setext
@@ -287,7 +305,10 @@ same   "a side's setext underline passes"      "$(check "$W" f.txt)" "rc=0"
 # ignored: a replacement with the same parents and another tree is caught.
 PFLAT=$(tr '\n' ' ' < "$ROOT/procedures/parallel.md" | tr -s ' ')
 expect "the test-merge worktree ignores replacement refs" "$PFLAT" 'with `GIT_NO_REPLACE_OBJECTS=1` exported in the same call'
-expect "its tree is checked against GitHub's merge"  "$PFLAT" 'git -C "<mt>" diff --quiet --no-ext-diff --no-textconv "<merge>"'
+expect "its tree is checked against GitHub's merge"  "$PFLAT" '[ "$(git -C "<mt>" write-tree)" = "$(git rev-parse "<merge>^{tree}")" ]'
+expect "the overlap lists see every gitlink"   "$PFLAT" 'git diff --no-color --ignore-submodules=none --name-only'
+expect "a -diff path gets no whitespace check, by rule" "$RFLAT" 'a path an attribute marks `-diff` gets no whitespace check'
+expect "binary is read from content"           "$RFLAT" "git cat-file blob :<n>:<path> | head -c 8000 | tr -d -c '\\000' | wc -c"
 R=$TMP/replaced; git init -q -b main "$R"
 printf 'a\n' > "$R/f"; git -C "$R" add f; git -C "$R" commit -q -m i
 git -C "$R" checkout -q -b side; printf 's\n' > "$R/g"; git -C "$R" add g; git -C "$R" commit -q -m s
@@ -298,10 +319,14 @@ FT=$(git -C "$R" rev-parse 'HEAD^{tree}')
 FAKE=$(git -C "$R" commit-tree "$FT" -p "$M^1" -p "$M^2" -m fake)
 git -C "$R" replace "$M" "$FAKE"
 git -C "$R" worktree add -q --detach "$TMP/replaced-plain" "$M"
-( cd "$R" && GIT_NO_REPLACE_OBJECTS=1 git -C "$TMP/replaced-plain" diff --quiet --no-ext-diff --no-textconv "$M" ); rc=$?
+tree_is_github() { GIT_NO_REPLACE_OBJECTS=1 bash -c '[ "$(git -C "$1" write-tree)" = "$(git -C "$2" rev-parse "$3^{tree}")" ]' _ "$@"; }
+tree_is_github "$TMP/replaced-plain" "$R" "$M"; rc=$?
 same   "a worktree made through the replacement fails the tree check" "rc=$rc" "rc=1"
-( export GIT_NO_REPLACE_OBJECTS=1; git -C "$R" worktree add -q --detach "$TMP/replaced-real" "$M" &&
-  git -C "$TMP/replaced-real" diff --quiet --no-ext-diff --no-textconv "$M" ); rc=$?
+( export GIT_NO_REPLACE_OBJECTS=1; git -C "$R" worktree add -q --detach "$TMP/replaced-real" "$M" ) &&
+  tree_is_github "$TMP/replaced-real" "$R" "$M"; rc=$?
+git -C "$R" config core.filemode false; git -C "$R" config diff.ignoreSubmodules all
+tree_is_github "$TMP/replaced-real" "$R" "$M"; rc2=$?
+same   "and file-mode and submodule settings do not change it" "rc=$rc2" "rc=0"
 same   "one made with replacements ignored passes it" "rc=$rc" "rc=0"
 
 W=$(new_pair detached)
