@@ -42,7 +42,7 @@ extract() { # extract <kind> <id> -> the ```bash fence after `revloop:<kind> id=
 
 BLOCK=$(extract block base-check) || exit 1
 CHECK=$(extract check merge-markers) || exit 1
-expect "the block is found"      "$BLOCK" "git merge --no-commit --no-ff"
+expect "the block is found"      "$BLOCK" "merge --no-commit --no-ff --no-rerere-autoupdate"
 expect "the check is found"      "$CHECK" "git diff --cached --check MERGE_HEAD"
 refute "the block never rebases" "$BLOCK" "rebase"
 refute "the block never pushes"  "$BLOCK" "git push"
@@ -157,6 +157,51 @@ base "$W" g.txt 'g base'
 OUT=$(block "$W" main)
 expect "two conflicts are counted"           "$OUT" "BASE=conflict target=origin/main paths=2"
 same   "and both are listed"                 "$(printf '%s\n' "$OUT" | grep -v '^BASE=' | sort | tr '\n' ' ')" "f.txt g.txt "
+
+# --- local configuration that would resolve a conflict GitHub still sees ----
+# rerere with autoupdate stages a recorded resolution, leaving no unmerged path.
+W=$(new_pair rerere)
+commit "$W" f.txt 'a branch'
+base "$W" f.txt 'a base'
+git -C "$W" config rerere.enabled true
+git -C "$W" config rerere.autoupdate true
+git -C "$W" fetch -q origin
+git -C "$W" merge -q --no-commit origin/main >/dev/null 2>&1
+printf 'recorded\n' > "$W/f.txt"
+git -C "$W" add f.txt
+git -C "$W" commit -q -m resolved >/dev/null 2>&1
+git -C "$W" reset -q --hard HEAD~1
+OUT=$(block "$W" main)
+expect "a recorded rerere resolution still reads conflict" "$OUT" "BASE=conflict target=origin/main paths=1"
+same   "and stays out of the index"          "$(git -C "$W" diff --name-only --diff-filter=U)" "f.txt"
+same   "while the tree holds the proposal"   "$(cat "$W/f.txt")" "recorded"
+git -C "$W" merge --abort
+
+# A branch's own mergeOptions would resolve the conflict with -X ours or -X theirs.
+for x in ours theirs; do
+  W=$(new_pair "merge-options-$x")
+  commit "$W" f.txt 'a branch'
+  base "$W" f.txt 'a base'
+  git -C "$W" config branch.feat/x.mergeOptions "-X $x"
+  expect "mergeOptions '-X $x' still reads conflict" "$(block "$W" main)" "BASE=conflict target=origin/main paths=1"
+  same   "and the option is left configured" "$(git -C "$W" config branch.feat/x.mergeOptions)" "-X $x"
+done
+
+# A merge driver from the attributes is not turned off: the documented limit.
+W=$(new_pair merge-driver)
+commit "$W" f.txt 'a branch'
+base "$W" f.txt 'a base'
+printf 'f.txt merge=keep\n' > "$W/.git/info/attributes"
+git -C "$W" config merge.keep.driver true
+expect "a resolving merge driver reads clean, as step 5 says" "$(block "$W" main)" "BASE=clean target=origin/main"
+expect "the procedure names that limit" "$RFLAT" 'A merge driver named in `.gitattributes` or `.git/info/attributes` is not turned off'
+
+W=$(new_pair detached)
+commit "$W" f.txt 'a branch'
+base "$W" f.txt 'a base'
+git -C "$W" checkout -q --detach
+expect "a detached HEAD is an error"         "$(block "$W" main)" "BASE=error reason=no-branch"
+same   "and starts no merge"                 "$(merging "$W")" "no"
 
 # --- git refuses to start the merge ------------------------------------------
 W=$(new_pair refused)

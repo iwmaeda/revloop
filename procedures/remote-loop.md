@@ -497,7 +497,9 @@ report with its reason.
 
    ```bash
    T='<target>'
+   b=$(git branch --show-current)
    if ! case $T in ''|-*|*..*|*[!A-Za-z0-9._/-]*) false ;; *) true ;; esac; then echo "BASE=error reason=bad-target"
+   elif [ -z "$b" ]; then echo "BASE=error reason=no-branch"
    elif git rev-parse -q --verify MERGE_HEAD >/dev/null; then echo "BASE=error reason=merge-in-progress"
    elif ! git fetch -q origin; then echo "BASE=error reason=fetch"
    else
@@ -505,7 +507,7 @@ report with its reason.
      if [ "$a" -eq 0 ]; then echo "BASE=current target=origin/$T"
      elif [ "$a" -ne 1 ]; then echo "BASE=error reason=ancestry rc=$a"
      else
-       o=$(git merge --no-commit --no-ff "origin/$T" 2>&1)
+       o=$(GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="branch.$b.mergeOptions" GIT_CONFIG_VALUE_0= git merge --no-commit --no-ff --no-rerere-autoupdate "origin/$T" 2>&1)
        if ! git rev-parse -q --verify MERGE_HEAD >/dev/null; then printf '%s\n' "$o"; echo "BASE=refused target=origin/$T"
        elif u=$(git diff --name-only --diff-filter=U) && [ -n "$u" ]; then printf '%s\n' "$u"; echo "BASE=conflict target=origin/$T paths=$(printf '%s\n' "$u" | grep -c .)"
        elif git merge --abort; then echo "BASE=clean target=origin/$T"
@@ -523,6 +525,15 @@ report with its reason.
    | `BASE=error`    | Run the block once more, a few seconds later; again: `base-check-failed` |
 
    Say in the report that the target moved and was not merged when the check printed `BASE=clean`.
+
+   The trial merge has to see the conflict GitHub sees, so it turns off what local configuration
+   would resolve on its own: `--no-rerere-autoupdate` keeps a resolution rerere recorded out of the
+   index, and the empty `branch.<branch>.mergeOptions` drops a branch's own `-X ours` or `-X theirs`.
+   That value comes in through `GIT_CONFIG_COUNT`, not `git -c`, so the command still begins
+   `git merge`; git before 2.31 ignores the variable and keeps the branch's options.
+   A merge driver named in `.gitattributes` or `.git/info/attributes` is not turned off: no option
+   reaches every driver name, and one that resolves the conflict reads `BASE=clean` over a pull
+   request GitHub cannot merge. Step 12's mergeability read stops a `--merge` run there.
 
    Resolve a conflict in this session: it is not step 10's edit to hand off. From `BASE=conflict`
    until the merge commit, every abort first runs `git merge --abort` and checks that
@@ -543,7 +554,8 @@ report with its reason.
    2. A binary file, a submodule or a symbolic link has no text to resolve: abort with
       `reason=base-conflict` and name the paths. Resolve every other conflict, a deletion against an
       edit included, so that what each side meant survives. Drop a side's change only for a reason
-      the report gives.
+      the report gives. A path with no conflict marker under `git ls-files -u` holds a resolution
+      rerere recorded earlier: read it against both sides as a proposal, never as resolved.
    3. Run the verify commands from the resolved table on the result and fix anything red. That fix
       goes into the merge commit.
    4. Unless `--auto`, stop for confirmation before staging. Show each conflicted path with one line
@@ -1858,7 +1870,8 @@ resolution, a review in its trigger's own second, and the one-runner rule.
 - Step 5's base check and conflict resolution, from a run: `BASE=conflict`, the resolution stop,
   the merge commit, `base-conflict`, `base-conflict-declined`, `base-merge-refused` and
   `base-check-failed`. Does not fail closed: a resolution that drops a side's change passes a verify
-  no test covers, and only the next round's review reads it.
+  no test covers, and only the next round's review reads it. Nor does a merge driver from the
+  attributes that resolves the conflict: the check reads `BASE=clean`.
 - Step 3's first-arrival skip into step 5's base check, and step 11's base check at the gate.
 - Step 12's mergeability read and `base-conflict-at-merge`. Fails closed.
 - Step 1's `merge-in-progress`. Fails closed.
