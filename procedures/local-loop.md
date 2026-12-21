@@ -443,8 +443,10 @@ entry point.
       nothing was pushed under `--no-publish` or at an after-convergence placement, and a
       before-review placement has pushed if the abort came after step 5 ran.
     - After the removal, name the work worktree, what its removal printed, any leftover entry kept,
-      and where the invoking checkout is now. An unpushed branch is still there: give
-      `git switch <branch>` when the worktree was removed, and the worktree's path when it stays.
+      and where the invoking checkout is now. For an unpushed branch the removal kept, give
+      `git switch <branch>` when the worktree was removed, and the worktree's path when it stays. A
+      branch step 2 created and the restore deleted has no commit of its own: say it is gone and
+      the change is back in the checkout.
     - End with the `RUN=` line [`remote-loop.md`](remote-loop.md) step 12 gives, without `merge=`.
       Nothing follows it.
 

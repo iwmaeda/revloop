@@ -1311,7 +1311,10 @@ report with its reason.
       the switch fails, apply nothing. Delete a branch step 2 created with `git branch -d` only after
       that apply and drop succeed.
     - Otherwise, or when that switch or apply fails, keep the entry and the branch, and report the
-      entry's id, its message and `git switch <branch> && git stash apply <id>`.
+      entry's id and its message. When `git status --porcelain` in the invoking checkout shows an
+      unmerged path, the apply stopped partway: say so, name the paths, and say to resolve them
+      there and then `git stash drop` the entry. Give no switch command, which git refuses over an
+      unmerged index. Otherwise report `git switch <branch> && git stash apply <id>`.
     - On an abort that leaves a pushed branch and a removed worktree, say in the report how to
       resume: `git switch <branch>` in the invoking checkout and run the same command again.
 
