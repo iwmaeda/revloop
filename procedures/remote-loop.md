@@ -1532,13 +1532,17 @@ report with its reason.
       any other state, or a status read that itself failed. Quote the response body in the report
       and read the pull request before acting. **Never re-fire the PUT on this signal alone.**
 
-    Only after `MERGE=ok`, in place:
+    Only after `MERGE=ok`, in place in the main worktree:
 
     ```bash
     git checkout <base> && git pull
     ```
 
-    In a work worktree the removal's `MERGE=ok` bullet does this instead.
+    In a work worktree the removal's `MERGE=ok` bullet does this instead. In place in a linked
+    worktree, the base branch may be checked out in another worktree, where git refuses the
+    checkout: stay on the topic branch, and run `git -C "<main>" pull --ff-only` when the main
+    worktree, the first `worktree` line of `git worktree list --porcelain`, is on the base branch.
+    Otherwise say that the local base branch was not updated.
 
 ## Notes
 
