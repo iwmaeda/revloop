@@ -511,6 +511,7 @@ report with its reason.
    if ! case $T in ''|-*|*..*|*[!A-Za-z0-9._/-]*) false ;; *) true ;; esac; then echo "BASE=error reason=bad-target"
    elif [ -z "$b" ]; then echo "BASE=error reason=no-branch"
    elif git rev-parse -q --verify MERGE_HEAD >/dev/null; then echo "BASE=error reason=merge-in-progress"
+   elif ! cd "$(git rev-parse --show-toplevel)"; then echo "BASE=error reason=toplevel"
    elif ! git fetch -q origin "+refs/heads/$T:$R"; then echo "BASE=error reason=fetch"
    else
      git merge-base --is-ancestor "$R" HEAD; a=$?
@@ -561,11 +562,12 @@ report with its reason.
 
       ```bash
       export GIT_NO_REPLACE_OBJECTS=1                 # in the same call as the reads below
+      cd "$(git rev-parse --show-toplevel)"           # the block's paths are relative to it
       git merge-base HEAD MERGE_HEAD                  # <mb>
       git ls-files -u -- <path>                       # mode 160000 is a submodule, 120000 a symbolic link
       git cat-file blob :<n>:<path> | head -c 8000 | tr -d -c '\000' | wc -c   # per stage 1-3: >0 is binary
-      git diff --no-color --text --no-textconv --no-ext-diff <mb> HEAD -- <path>        # the branch's side
-      git diff --no-color --text --no-textconv --no-ext-diff <mb> MERGE_HEAD -- <path>  # the target's side
+      git diff --no-relative --no-color --text --no-textconv --no-ext-diff <mb> HEAD -- <path>        # the branch's side
+      git diff --no-relative --no-color --text --no-textconv --no-ext-diff <mb> MERGE_HEAD -- <path>  # the target's side
       git log --oneline <mb>..MERGE_HEAD -- <path>
       ```
 
@@ -577,7 +579,7 @@ report with its reason.
    3. Run the verify commands from the resolved table on the result and fix anything red. That fix
       goes into the merge commit.
    4. Unless `--auto`, stop for confirmation before staging. Show each conflicted path with one line
-      on how it was resolved, `git diff --no-color --text --no-textconv --no-ext-diff -- <path>`
+      on how it was resolved, `git diff --no-relative --no-color --text --no-textconv --no-ext-diff -- <path>`
       over the conflicted paths (while they
       are unstaged, a combined diff against both sides: the resolution), any fix the verify needed,
       and the verify results. If the confirmation is refused, abort with
@@ -585,7 +587,8 @@ report with its reason.
    5. Stage every path the resolution or a fix edited by name, then run the check below. It must
       print nothing and exit `0`: it finds a whitespace error the branch's side brings and a
       conflict marker left in a resolution. A marker is a staged line of seven or more `<`, `=`,
-      `>` or `|` that neither side holds, found whatever size, diff policy or color setting applies.
+      `>` or `|` that neither side's blob holds as a line, read from the blobs themselves, so no
+      size, diff or color setting changes the answer.
       Whitespace follows the repository's own diff policy: a path an attribute marks `-diff` gets
       no whitespace check, as in step 3's check and in git itself.
 
@@ -598,13 +601,15 @@ report with its reason.
 
       ```bash
       export GIT_NO_REPLACE_OBJECTS=1
-      git diff --cached --check MERGE_HEAD -- <edited-path> [<edited-path>...] && {
-        m='^[+]([<>|]{7,}( |$)|={7,}$)'; bad=0
+      cd "$(git rev-parse --show-toplevel)" &&
+        git diff --cached --no-relative --check MERGE_HEAD -- <edited-path> [<edited-path>...] && {
+        m='^([<>|]{7,}( |$)|={7,}$)'; bad=0
         for p in <edited-path> [<edited-path>...]; do
-          a=$(git diff --cached --no-color --text --no-textconv --no-ext-diff -U0 HEAD -- "$p") &&
-            b=$(git diff --cached --no-color --text --no-textconv --no-ext-diff -U0 MERGE_HEAD -- "$p") ||
-            { echo "$p: diff failed"; bad=1; continue; }
-          l=$(comm -12 <(printf '%s\n' "$a" | grep -E "$m" | sort -u) <(printf '%s\n' "$b" | grep -E "$m" | sort -u))
+          if ! c=$(git cat-file blob ":0:$p" 2>/dev/null); then
+            [ -z "$(git ls-files -u -- "$p")" ] || { echo "$p: unresolved"; bad=1; }; continue
+          fi
+          l=$(printf '%s\n' "$c" | grep -E "$m" | sort -u |
+            grep -vxF -f <(git cat-file blob "HEAD:$p" 2>/dev/null; git cat-file blob "MERGE_HEAD:$p" 2>/dev/null; echo))
           [ -z "$l" ] || { printf '%s: %s\n' "$p" "$l"; bad=1; }
         done
         [ "$bad" -eq 0 ]; }

@@ -43,7 +43,7 @@ extract() { # extract <kind> <id> -> the ```bash fence after `revloop:<kind> id=
 BLOCK=$(extract block base-check) || exit 1
 CHECK=$(extract check merge-markers) || exit 1
 expect "the block is found"      "$BLOCK" "git merge -s ort --no-commit --no-ff"
-expect "the check is found"      "$CHECK" "git diff --cached --check MERGE_HEAD"
+expect "the check is found"      "$CHECK" "git diff --cached --no-relative --check MERGE_HEAD"
 refute "the block never rebases" "$BLOCK" "rebase"
 refute "the block never pushes"  "$BLOCK" "git push"
 refute "the block never commits" "$BLOCK" "git commit"
@@ -262,7 +262,7 @@ printf '<<<<<<< HEAD\na branch\n=======\na base\n>>>>>>> origin/main\n' > "$W/f.
 git -C "$W" add f.txt
 OUT=$(check "$W" f.txt)
 refute "a 7-character marker fails the check under a larger marker size" "$OUT" "rc=0"
-expect "and the line is named"                 "$OUT" "f.txt: +<<<<<<< HEAD"
+expect "and the line is named"                 "$OUT" "f.txt: <<<<<<< HEAD"
 
 # A binary diff policy turns off diff --check; the scan still reads the markers
 # the merge wrote at the attribute's size.
@@ -272,7 +272,7 @@ block "$W" main >/dev/null
 git -C "$W" add f.txt
 OUT=$(check "$W" f.txt)
 refute "a 32-character marker under -diff fails the check" "$OUT" "rc=0"
-expect "and its line is named"                 "$OUT" "f.txt: +<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<< HEAD"
+expect "and its line is named"                 "$OUT" "f.txt: <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<< HEAD"
 
 # Color forced on does not hide the markers from the scan.
 W=$(textual marker-color)
@@ -292,6 +292,34 @@ for n in 1 2 3; do
 done
 git -C "$W" merge --abort
 
+# Membership is read from the blobs, so the diff algorithm cannot turn a
+# delimiter HEAD holds into a marker.
+W=$(new_pair diff-algorithm)
+printf '========\nc\na\n' > "$W/f.txt"; git -C "$W" commit -q -am side
+base "$W" f.txt 'target'
+printf 'f.txt -diff\n' > "$W/.git/info/attributes"
+block "$W" main >/dev/null
+printf 'c\n========\na\nc\n' > "$W/f.txt"
+git -C "$W" add f.txt
+for alg in myers patience histogram; do
+  git -C "$W" config diff.algorithm "$alg"
+  same "a delimiter HEAD holds passes under $alg" "$(check "$W" f.txt)" "rc=0"
+done
+
+# Started in a subdirectory with diff.relative, the block and the check still
+# read paths outside it.
+W=$(textual relative)
+mkdir "$W/sub"; printf 'x\n' > "$W/sub/k"; git -C "$W" add sub/k; git -C "$W" commit -q -m sub
+git -C "$W" config diff.relative true
+OUT=$(block "$W/sub" main)
+expect "from a subdirectory the conflict outside it is found" "$OUT" "BASE=conflict target=origin/main paths=1"
+same   "and named from the top level"          "$(printf '%s\n' "$OUT" | grep -v '^BASE=')" "f.txt"
+git -C "$W" add f.txt
+refute "a leftover marker outside the subdirectory fails the check" "$(check "$W/sub" f.txt)" "rc=0"
+git -C "$W" merge --abort
+
+expect "the overlap lists use plumbing diff-tree" "$(tr '\n' ' ' < "$ROOT/procedures/parallel.md" | tr -s ' ')" 'git diff-tree -r --no-renames --ignore-submodules=none --name-only'
+
 # A setext underline that a side holds is no leftover marker.
 W=$(new_pair setext)
 printf 'Title\n========\na branch\n' > "$W/f.txt"; git -C "$W" commit -q -am setext
@@ -306,7 +334,7 @@ same   "a side's setext underline passes"      "$(check "$W" f.txt)" "rc=0"
 PFLAT=$(tr '\n' ' ' < "$ROOT/procedures/parallel.md" | tr -s ' ')
 expect "the test-merge worktree ignores replacement refs" "$PFLAT" 'with `GIT_NO_REPLACE_OBJECTS=1` exported in the same call'
 expect "its tree is checked against GitHub's merge"  "$PFLAT" '[ "$(git -C "<mt>" write-tree)" = "$(git rev-parse "<merge>^{tree}")" ]'
-expect "the overlap lists see every gitlink"   "$PFLAT" 'git diff --no-color --ignore-submodules=none --name-only'
+expect "a failed overlap read skips"           "$PFLAT" 'A non-zero exit skips the pull request as `base-unknown`.'
 expect "a -diff path gets no whitespace check, by rule" "$RFLAT" 'a path an attribute marks `-diff` gets no whitespace check'
 expect "binary is read from content"           "$RFLAT" "git cat-file blob :<n>:<path> | head -c 8000 | tr -d -c '\\000' | wc -c"
 R=$TMP/replaced; git init -q -b main "$R"

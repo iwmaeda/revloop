@@ -144,13 +144,16 @@ The flags are the run's, parsed and checked by step 1. `--merge` and `--auto` ac
 
       ```bash
       export GIT_NO_REPLACE_OBJECTS=1                 # in the same call as the reads below
-      git fetch -q origin "+refs/heads/<base>:refs/remotes/origin/<base>"
-      mb=$(git merge-base refs/remotes/origin/<base> "<head>")
-      git diff --no-color --ignore-submodules=none --name-only "$mb" refs/remotes/origin/<base>
-      git diff --no-color --ignore-submodules=none --name-only "$mb" "<head>"
+      git fetch -q origin "+refs/heads/<base>:refs/remotes/origin/<base>" &&
+        mb=$(git merge-base refs/remotes/origin/<base> "<head>") &&
+        git diff-tree -r --no-renames --ignore-submodules=none --name-only "$mb" refs/remotes/origin/<base> &&
+        echo -- &&
+        git diff-tree -r --no-renames --ignore-submodules=none --name-only "$mb" "<head>"
       ```
 
-      If a file is on both lists, skip the pull request as `base-overlap`. Otherwise verify the
+      The lists come from the plumbing `diff-tree`, which reads no diff presentation setting, and
+      name both ends of a rename. A non-zero exit skips the pull request as `base-unknown`. If a
+      file is on both lists, skip the pull request as `base-overlap`. Otherwise verify the
       merge GitHub built, never one built here: local configuration and attributes can change a
       local merge's tree. Read GitHub's test merge and the base branch's tip, and fetch the merge:
 
