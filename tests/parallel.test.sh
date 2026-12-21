@@ -45,6 +45,10 @@ expect "a merge worktree goes in the child's ledger" "$FLAT" "run with \`<wt>\` 
 expect "the checkout's ledger is never swept"    "$FLAT" 'Never run the `worktree-teardown` fence from this checkout'
 expect "children rotate field notes only by rename" "$FLAT" 'rotate it only by the rename rule 3 of the Field notes paragraph'
 expect "the rule says a rename, never a truncate" "$RFLAT0" 'never by copying or truncating it'
+expect "a push passes -u only with no upstream"   "$RFLAT0" 'Pass `-u` only when the branch has no upstream.'
+expect "and reads the upstream back after it"    "$RFLAT0" 'After a `-u` push, read the upstream again.'
+expect "the unset retries a config lock once"    "$RFLAT0" 'on `could not lock config file`, retry it once'
+expect "local-loop keeps the same push rule" "$(tr '\n' ' ' < "$ROOT/procedures/local-loop.md" | tr -s ' ')" '`-u` only when the branch has no upstream and the upstream read back after it'
 refute "nor is a sweep from the checkout asked"  "$FLAT" 'Then run the `worktree-teardown` fence from this checkout'
 
 # --- the exclusions ---

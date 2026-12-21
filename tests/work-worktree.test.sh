@@ -260,4 +260,15 @@ git -C "$P" merge-base --is-ancestor refs/heads/feat/pr origin/feat/pr; same "th
 git -C "$P" fetch -q origin feat/pr:feat/pr
 same   "the fetch brings it up to the head" "$(git -C "$P" rev-parse feat/pr)" "$(git -C "$P" rev-parse origin/feat/pr)"
 
+# Siblings share .git/config. A branch that already tracks origin/<ref> pushes
+# without -u and needs no config write, so a sibling holding the lock is harmless.
+C="$TMP/config-lock"; git clone -q "$O" "$C"; git -C "$C" switch -q feat/pr
+printf 'c\n' > "$C/c.txt"; git -C "$C" add c.txt
+git -C "$C" -c user.email=t@example.com -c user.name=t commit -q -m c
+: > "$C/.git/config.lock"
+git -C "$C" push -q origin HEAD 2>/dev/null; same "a plain push succeeds while config is locked" "$?" "0"
+same   "and keeps the upstream"             "$(git -C "$C" rev-parse --abbrev-ref '@{upstream}')" "origin/feat/pr"
+expect "a -u push needs the config lock"    "$(git -C "$C" push -u origin HEAD 2>&1)" "could not lock config file"
+rm -f "$C/.git/config.lock"
+
 summary "work-worktree"

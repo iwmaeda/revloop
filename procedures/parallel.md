@@ -193,7 +193,9 @@ The flags are the run's, parsed and checked by step 1. `--merge` and `--auto` ac
 ## Notes
 
 - A child's `git fetch` can fail on a ref another child holds locked;
-  [`remote-loop.md`](remote-loop.md) has it retry once.
+  [`remote-loop.md`](remote-loop.md) has it retry once. Children share `.git/config` too: step 5's
+  worktrees track `origin/<ref>`, so a child's push writes no config, and steps 1 and 5 of that
+  file retry a write that loses the lock.
 - `n` children trigger the same reviewer at once and can exhaust its quota. Such a child ends with
   `reason=reviewer-rate-limited`; a later run takes the pull request again.
 - Children append field notes to the main worktree's `.revloop/field-notes.txt`, one `>>` write a

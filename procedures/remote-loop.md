@@ -201,7 +201,8 @@ report with its reason.
 
    - If the upstream is `origin/<base>` and you are not on the base branch, run
      `git branch --unset-upstream` before pushing. Step 5's `git push -u origin HEAD` sets the right
-     one.
+     one. The unset writes `.git/config`: on `could not lock config file`, retry it once, a few
+     seconds later.
    - If `isFork` is true, abort with `reason=fork-unsupported`.
    - If step 2 will create a work worktree and `git ls-files -- .revloop` prints anything, abort with
      `reason=worktree-root-unavailable`, print what it printed, and name `--no-worktree`.
@@ -462,9 +463,19 @@ report with its reason.
 5. Push. **Never use `--force`**, and never push while a wait is armed. If a force push seems
    necessary, as after a rebase or a non-fast-forward rejection, stop and hand it back to a human.
 
+   Pass `-u` only when the branch has no upstream. Sibling worktrees share `.git/config`, and `-u`
+   writes it on every push: a push whose config write lost the lock exits `0` and leaves no
+   upstream.
+
    ```bash
-   git push -u origin HEAD
+   git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || echo '(no upstream)'
+   git push origin HEAD        # the upstream is origin/<branch>: no config write
+   git push -u origin HEAD     # no upstream
    ```
+
+   After a `-u` push, read the upstream again. When it is not `origin/<branch>`, run
+   `git branch --set-upstream-to=origin/<branch>` once, a few seconds later, and read it again; if
+   it still is not, say so in the report.
 
 6. Create the PR if none exists. Pass the body as a file rather than re-escaping it into JSON.
    When the body needs updating, use the REST `PATCH` in the block, never `gh pr edit`, which fails
@@ -1604,6 +1615,8 @@ These are load-bearing. Each rule here holds across steps, or is stated by no si
 - Shell state does not survive between Bash calls. A variable set in one call is empty in the next.
 - A `git fetch` that fails because a ref is locked is retried once, a few seconds later. Sibling
   worktrees share the refs.
+- Sibling worktrees share `.git/config`. Steps 1 and 5 say what to do when a write to it loses
+  the lock.
 - One working tree runs one loop. Two loops in one checkout is not a configuration this procedure
   survives. A work worktree is its run's working tree from step 2 to step 12, and the invoking
   checkout runs no other loop meanwhile.

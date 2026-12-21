@@ -33,6 +33,8 @@ Fences: none changed.
   deleted.
 - Field notes rotate at 500 lines by a rename to a unique name, never a copy or a truncation, and
   only the newest two retired files are kept.
+- A push passes `-u` only when the branch has no upstream, and reads the upstream back after it. An
+  upstream unset that loses the `.git/config` lock is retried once.
 - Development: `.revloop/` is excluded from prettier and markdownlint, and `.revloop.json` sets
   `setup`.
 
