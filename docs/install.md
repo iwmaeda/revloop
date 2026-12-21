@@ -107,14 +107,17 @@ pre-approved (a skill reviewer stops for confirmation instead). If the remote lo
 
 ## What a run leaves in your repository
 
-A run may create `.revloop/` at the top of the checkout, for field notes and the grader's input. It
+A run may create `.revloop/` at the top of the checkout, for field notes, the grader's input and the
+run's work worktree. It
 writes `.revloop/.gitignore` containing `*` first, so nothing there appears in `git status` and you
 add nothing to your own `.gitignore`. If git already tracks anything under `.revloop/`, or an
 existing `.revloop/.gitignore` does not hide the file, nothing is written there and the run reports
 instead.
 
 Every file revloop writes there other than `.gitignore` ends in `.txt`, so a project's Markdown
-and JSON linters do not reach it and you add no rule to their configuration.
+and JSON linters do not reach it and you add no rule to their configuration. The work worktree under
+`.revloop/worktrees/` is a full checkout while a run is under way; see
+[Work worktrees](configuration.md#work-worktrees).
 
 A configuration only you use goes in the same directory, as `.revloop/config.txt`. See
 [Where the file lives](configuration.md#where-the-file-lives).

@@ -1,6 +1,6 @@
 ---
 description: Claude Code's /code-review on this machine — branch, verify, commit, review, fix findings, then push and open a PR
-argument-hint: "[--model <name>] [--no-publish] [--rigor <level>] [--auto] [--max-rounds <n>]"
+argument-hint: "[--model <name>] [--no-publish] [--rigor <level>] [--auto] [--max-rounds <n>] [--no-worktree]"
 disable-model-invocation: true
 allowed-tools: Bash(git:*), Bash(gh pr create:*), Bash(gh pr list:*), Bash(gh repo view:*), Bash(gh api -X PATCH repos/{owner}/{repo}/:*), Read, Edit, Write, Grep, Glob, Skill
 ---
@@ -37,6 +37,7 @@ Parse them against this table and reject any flag that is not in it.
 | `--rigor <level>`  | `standard` | How strictly the run must finish. See `procedures/rigor-levels.md` |
 | `--auto`           | off        | Do not stop for confirmation                                       |
 | `--max-rounds <n>` | `3`        | Abort if the loop has not converged within this many rounds        |
+| `--no-worktree`    | off        | Run in this checkout instead of a work worktree                    |
 
 `--max-rounds` may also come from `.revloop.json`, as `defaults.localMaxRounds`. The other flags have
 no configuration key. The `--max-rounds` default shown is the one for `standard`: when neither the

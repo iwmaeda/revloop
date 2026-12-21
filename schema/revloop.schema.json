@@ -40,6 +40,13 @@
           "type": "string",
           "description": "What CI runs that the verify commands do not, if anything."
         },
+        "setup": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Commands run once in a new work worktree, before any verify there. They are printed in the step 1 table before they run and are never pre-approved."
+        },
         "commit": {
           "type": "object",
           "additionalProperties": false,

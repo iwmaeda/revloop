@@ -59,13 +59,15 @@ either.
 The one `--force` a procedure runs is `git worktree remove --force`, in the `worktree-teardown`
 fence. It removes only worktrees that the run recorded in `revloop/worktrees.txt` under the
 checkout's git directory and whose directory name begins with `revloop-wt-`. Any other worktree of
-that name is reported as `WORKTREE=other` and left alone.
+that name is reported as `WORKTREE=other` and left alone. A work worktree is in no ledger: step 12
+removes it without `--force`, after stashing what is left over.
 
 To grant subcommands individually instead, use `Bash(git status:*)`, `Bash(git diff:*)`,
 `Bash(git log:*)`, `Bash(git add:*)`, `Bash(git commit:*)`, `Bash(git checkout:*)`,
 `Bash(git branch:*)`, `Bash(git push:*)`, `Bash(git rev-parse:*)`, `Bash(git merge-base:*)`,
 `Bash(git fetch:*)`, `Bash(git switch:*)`, `Bash(git ls-files:*)`, `Bash(git pull:*)`,
-`Bash(git worktree:*)` and `Bash(git check-ignore:*)`.
+`Bash(git worktree:*)`, `Bash(git stash:*)`, `Bash(git restore:*)` and
+`Bash(git check-ignore:*)`.
 
 ## What is not pre-approved
 
@@ -81,6 +83,8 @@ grader's command line before anything runs.
 | A subprocess reviewer's `command` | Every round                          | The reviewer definition              |
 | The grader, on a graded run       | Every round                          | The procedure. Only the model varies |
 | A worktree creation, in step 3    | Every time, including under `--auto` | The procedure. It carries a path     |
+| A work worktree, in step 2        | Every run, including under `--auto`  | The procedure. It carries a branch   |
+| A setup command                   | Every work worktree                  | The configuration file               |
 | A move of an old name, in step 1  | Once in a checkout                   | The procedure. `mv`, `cat` and `rm`  |
 
 - A reviewer with `invoke: "skill"` has no command string to match, so there is no prompt. Step 1

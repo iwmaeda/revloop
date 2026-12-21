@@ -8,6 +8,28 @@ so a changed fence asks every user for one re-approval. See
 
 ## [Unreleased]
 
+Fences: none changed.
+
+### Added
+
+- A run works in a git worktree of its own, at `.revloop/worktrees/revloop-wt-<slug>`, and removes it
+  on every ending. The change the run owns moves into the worktree; a run that commits nothing puts
+  it back, and uncommitted work left after a commit is kept as a stash entry. A staged path the
+  change does not own aborts the run. No fence removes a work worktree. `--no-worktree`, on every
+  command, keeps the run in the checkout.
+- `project.setup`: commands run once in a new work worktree before verify.
+- The report of every loop run ends with one `RUN=` line: the result, the pull request, HEAD and the
+  round count.
+
+### Changed
+
+- Inside a linked worktree, `.revloop/config.txt`, `.revloop/config.json` and the field notes are
+  read from the main worktree's `.revloop/`.
+- After a merge from a work worktree, the checkout pulls the base branch and a branch the run cut is
+  deleted.
+- Development: `.revloop/` is excluded from prettier and markdownlint, and `.revloop.json` sets
+  `setup`.
+
 ## [0.20.0] - 2026-12-12
 
 Fences: none changed.

@@ -1,4 +1,4 @@
 // Read by the VS Code extension only. Keep `ignores` in sync with .markdownlintignore.
 {
-  "ignores": ["node_modules/**", ".git/**", "tests/fixtures/**"]
+  "ignores": ["node_modules/**", ".git/**", "tests/fixtures/**", ".revloop/**"]
 }

@@ -4,6 +4,7 @@
   "project": {
     "verify": ["npm run check:all", "npm test"],
     "verifyNotes": "check:all does not run the tests; CI splits them into a check job and a test job",
+    "setup": ["npm ci"],
     "branchPrefixes": ["feat", "fix", "docs", "chore", "ci", "build"],
     "commit": {
       "style": "conventional",

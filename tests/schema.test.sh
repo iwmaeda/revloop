@@ -292,6 +292,12 @@ reject "publish defaulted from config"    '{"version":1,"defaults":{"publish":tr
 reject "noPublish defaulted from config"  '{"version":1,"defaults":{"noPublish":true}}'
 reject "localPublish defaulted from config" '{"version":1,"defaults":{"localPublish":false}}'
 
+# Where a run works is a flag too: --no-worktree.
+reject "worktree defaulted from config"   '{"version":1,"defaults":{"worktree":false}}'
+reject "noWorktree defaulted from config" '{"version":1,"defaults":{"noWorktree":true}}'
+reject "a setup command that is no string" '{"version":1,"project":{"setup":[["mise","trust"]]}}'
+reject "setup as one string"              '{"version":1,"project":{"setup":"npm ci"}}'
+
 # --- accept cases -----------------------------------------------------------
 accept() { # accept <label> <json>
   printf '%s' "$2" > "$TMP/good.json"
@@ -315,6 +321,7 @@ accept "an empty object"                '{}'
 raccept "botLogin with the [bot] suffix" '{"botLogin":"a-reviewer[bot]","trigger":"@a review"}'
 raccept "botLogin without the suffix" '{"botLogin":"a-reviewer","trigger":"@a review"}'
 accept "a null baseBranch"              '{"version":1,"project":{"baseBranch":null}}'
+accept "setup commands"                 '{"version":1,"project":{"setup":["mise trust","mise run install"]}}'
 
 # An absent kind means github-comment.
 raccept "a reviewer with no kind at all" '{"botLogin":"a[bot]","trigger":"@a review"}'
