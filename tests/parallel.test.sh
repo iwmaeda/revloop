@@ -52,9 +52,15 @@ expect "local-loop keeps the same push rule" "$(tr '\n' ' ' < "$ROOT/procedures/
 refute "nor is a sweep from the checkout asked"  "$FLAT" 'Then run the `worktree-teardown` fence from this checkout'
 
 # --- the exclusions ---
-for r in fork-head draft stacked not-yours checked-out conflicts mergeability-unknown local-diverged 'overlaps #<m>' next-run; do
+for r in fork-head draft stacked not-yours checked-out local-diverged 'overlaps #<m>' next-run; do
   expect "the table excludes as $r" "$(grep -E '^ *\| `' "$P")" "| \`$r\`"
 done
+# A conflict with the base is the child's to resolve, so it excludes nothing.
+for r in conflicts mergeability-unknown; do
+  refute "the table does not exclude as $r" "$(grep -E '^ *\| `' "$P")" "| \`$r\`"
+done
+expect "a conflicting pull request is taken"     "$FLAT" 'A pull request that conflicts with its base, `mergeable=false` or `state=dirty`, is taken'
+expect "the plan says children resolve conflicts" "$FLAT" 'they commit, push, reply and resolve a conflict with the base without stopping'
 
 # --- the wiring in remote-loop.md ---
 RFLAT=$(tr '\n' ' ' < "$R" | tr -s ' ')

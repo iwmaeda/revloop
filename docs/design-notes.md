@@ -180,6 +180,24 @@ of the same command, started with `claude -p` in that pull request's worktree.
   base. Disjoint files and a local build of the merge result, run through `verify`, stand in for a
   fresh CI run and review; a conflict that `verify` cannot see still reaches the base branch.
 
+## Conflicts with the target branch
+
+A `remote-*` run checks the pull request's target branch before each push and again at the
+convergence gate. When the target conflicts with the branch, the run merges it in, resolves the
+conflict, runs verify and pushes the merge, and the next round reviews it. Without `--auto` the run
+shows the resolution and stops before committing it.
+
+- Merge, never rebase: a rebase needs a force push, which the loop never makes.
+- A target that moved but merges cleanly is left alone. A merge commit opens a review round, which
+  counts against `--max-rounds`.
+- The check is a trial merge in the run's working tree, undone when it is clean.
+- The check at the gate keeps a run from converging on a pull request that cannot merge. A conflict
+  that appears during the CI wait stops the run before the merge fence, and the next run resolves
+  it.
+- The local commands do not check: their after-convergence publish would push a merge no review
+  read.
+- Under `--parallel`, a conflicting pull request is taken, and its child resolves the conflict.
+
 ## Tests
 
 `tests/extract-fences.sh` extracts the fences from the procedure and runs them against recorded API

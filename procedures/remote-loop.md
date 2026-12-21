@@ -32,10 +32,10 @@ The flags this procedure acts on:
 | `--no-worktree`    | Run in the invoking checkout instead of a work worktree          |
 | `--parallel <n>`   | Run the loop on up to n open pull requests at once               |
 
-The stop points are the commit-split proposal and just before merging; `--auto` suppresses both. On
-a `--merge` run that accepted anything, a level with an acceptable band adds the accepted-findings
-list before the CI wait. `--auto` cannot suppress that one: step 1 refuses the combination. An abort
-is a stop, not a question: in either mode, report and finish.
+The stop points are the commit-split proposal, a base-conflict resolution and just before merging;
+`--auto` suppresses all three. On a `--merge` run that accepted anything, a level with an acceptable
+band adds the accepted-findings list before the CI wait. `--auto` cannot suppress that one: step 1
+refuses the combination. An abort is a stop, not a question: in either mode, report and finish.
 
 `--auto` controls these procedure confirmations only. It does not grant host permissions or bypass
 the host's sandbox, approval policy, or other stops explicitly required by this procedure.
@@ -127,20 +127,22 @@ report with its reason.
    git log -20 --format='%b'                    # body language and shape, unfiltered
    git log -20 --format='%b' | grep -E '^[A-Za-z0-9][A-Za-z0-9-]*: '   # lines shaped like a trailer
    git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || echo '(no upstream = normal)'
+   git rev-parse -q --verify MERGE_HEAD || echo '(no merge in progress)'
    gh --version | head -1
    gh repo view --json nameWithOwner,defaultBranchRef,isFork,deleteBranchOnMerge \
      --jq '"repo=\(.nameWithOwner) base=\(.defaultBranchRef.name) fork=\(.isFork) deleteOnMerge=\(.deleteBranchOnMerge)"'
    gh api "repos/{owner}/{repo}/branches/$(gh repo view --json defaultBranchRef -q .defaultBranchRef.name)/protection" \
      --jq '.required_status_checks.contexts' 2>/dev/null || echo 'protection=none (404)'
    gh pr list --head "$(git branch --show-current)" --state open --json number,url
-   gh api "repos/{owner}/{repo}/pulls/<n>" --jq '"pr_head=\(.head.sha) opened=\(.created_at)"'   # full OID: this is the one compared
+   gh api "repos/{owner}/{repo}/pulls/<n>" --jq '"pr_head=\(.head.sha) opened=\(.created_at) base=\(.base.ref)"'   # full OID: this is the one compared
    ```
 
    `pr_head=` is the pull request's own head as GitHub gives it. Step 3 compares it with
    `git rev-parse HEAD` as full object ids; the upstream is no substitute, and the short form is for
    the printed line only. A mismatch is no abort here: step 3 then runs in full. `opened=` is the
-   pull request's creation time and is the `<since>` of step 9's active-marks read. Never drop
-   `--state open`: merged PRs would answer.
+   pull request's creation time and is the `<since>` of step 9's active-marks read. `base=` is the
+   pull request's target branch, which step 5's base check merges from; with no pull request the
+   target is the resolved base branch. Never drop `--state open`: merged PRs would answer.
 
    Print one line of local state, which step 3 reads, with the heads as a comparison:
 
@@ -204,6 +206,10 @@ report with its reason.
      one. The unset writes `.git/config`: on `could not lock config file`, retry it once, a few
      seconds later.
    - If `isFork` is true, abort with `reason=fork-unsupported`.
+   - If `git rev-parse -q --verify MERGE_HEAD` printed an id, a merge is in progress: abort with
+     `reason=merge-in-progress` and say to finish it or run `git merge --abort` first.
+   - If the pull request's `base=` is not the resolved base branch, say so under the table and in
+     the report: step 5 checks the branch against `base=`.
    - If step 2 will create a work worktree and `git ls-files -- .revloop` prints anything, abort with
      `reason=worktree-root-unavailable`, print what it printed, and name `--no-worktree`.
    - If branch protection returned 404, say so in the report.
@@ -353,10 +359,11 @@ report with its reason.
 
 3. Verify the change and read it before pushing.
 
-   On this run's first arrival here, skip this step, step 4 and step 5 and go to 6 when all three
-   facts on step 1's local-state line hold: the branch has an upstream, the tree is clean, and
-   `git rev-parse HEAD` equals step 1's `pr_head=`, compared as full object ids. When you skip, say
-   in the report that the verify did not run and why.
+   On this run's first arrival here, skip this step and step 4 and run step 5's base check when all
+   three facts on step 1's local-state line hold: the branch has an upstream, the tree is clean, and
+   `git rev-parse HEAD` equals step 1's `pr_head=`, compared as full object ids. When the check
+   prints `BASE=current` or `BASE=clean`, go on to 6 without pushing; otherwise step 5 goes on as
+   written. When you skip, say in the report that the verify did not run and why.
 
    Every arrival after the first runs this step in full. **A pass entered from step 11 never
    skips**, however clean the tree is, and neither does a pass that step 7 sends back here.
@@ -478,8 +485,96 @@ report with its reason.
 
    Match the subject language, scope vocabulary and trailer style from the resolved configuration.
 
-5. Push. **Never use `--force`**, and never push while a wait is armed. If a force push seems
-   necessary, as after a rebase or a non-fast-forward rejection, stop and hand it back to a human.
+5. Merge the target branch in when it conflicts, then push. **Never use `--force`**, and never push
+   while a wait is armed. If a force push seems necessary, as after a rebase or a non-fast-forward
+   rejection, stop and hand it back to a human.
+
+   Run the base check below before every push, after step 4 has committed the change. `<target>` is
+   step 1's `base=`, or the resolved base branch when the pull request does not exist yet, drawn from
+   `A-Za-z0-9._/-`. Merge the target in; never rebase onto it.
+
+   <!-- revloop:block id=base-check -->
+
+   ```bash
+   T='<target>'
+   if ! case $T in ''|-*|*..*|*[!A-Za-z0-9._/-]*) false ;; *) true ;; esac; then echo "BASE=error reason=bad-target"
+   elif git rev-parse -q --verify MERGE_HEAD >/dev/null; then echo "BASE=error reason=merge-in-progress"
+   elif ! git fetch -q origin; then echo "BASE=error reason=fetch"
+   else
+     git merge-base --is-ancestor "origin/$T" HEAD; a=$?
+     if [ "$a" -eq 0 ]; then echo "BASE=current target=origin/$T"
+     elif [ "$a" -ne 1 ]; then echo "BASE=error reason=ancestry rc=$a"
+     else
+       o=$(git merge --no-commit --no-ff "origin/$T" 2>&1)
+       if ! git rev-parse -q --verify MERGE_HEAD >/dev/null; then printf '%s\n' "$o"; echo "BASE=refused target=origin/$T"
+       elif u=$(git diff --name-only --diff-filter=U) && [ -n "$u" ]; then printf '%s\n' "$u"; echo "BASE=conflict target=origin/$T paths=$(printf '%s\n' "$u" | grep -c .)"
+       elif git merge --abort; then echo "BASE=clean target=origin/$T"
+       else echo "BASE=error reason=abort-failed"; fi
+     fi
+   fi
+   ```
+
+   | Last line       | Next                                                                     |
+   | --------------- | ------------------------------------------------------------------------ |
+   | `BASE=current`  | HEAD holds the target. Push                                              |
+   | `BASE=clean`    | The target moved and merges cleanly; the trial merge is undone. Push     |
+   | `BASE=conflict` | Resolve it, below. The lines above name the conflicted paths             |
+   | `BASE=refused`  | Abort with `reason=base-merge-refused`, printing what git printed        |
+   | `BASE=error`    | Run the block once more, a few seconds later; again: `base-check-failed` |
+
+   Say in the report that the target moved and was not merged when the check printed `BASE=clean`.
+
+   Resolve a conflict in this session: it is not step 10's edit to hand off. From `BASE=conflict`
+   until the merge commit, every abort first runs `git merge --abort` and checks that
+   `git rev-parse -q --verify MERGE_HEAD` prints nothing.
+
+   1. Read each conflicted path: what each side changed since the merge base, and the target's
+      commits that touched it.
+
+      ```bash
+      git merge-base HEAD MERGE_HEAD                  # <mb>
+      git ls-files -u -- <path>                       # mode 160000 is a submodule, 120000 a symbolic link
+      git diff --numstat <mb> MERGE_HEAD -- <path>    # "-" counts are a binary file; ask HEAD's side too
+      git diff <mb> HEAD -- <path>                    # the branch's side
+      git diff <mb> MERGE_HEAD -- <path>              # the target's side
+      git log --oneline <mb>..MERGE_HEAD -- <path>
+      ```
+
+   2. A binary file, a submodule or a symbolic link has no text to resolve: abort with
+      `reason=base-conflict` and name the paths. Resolve every other conflict, a deletion against an
+      edit included, so that what each side meant survives. Drop a side's change only for a reason
+      the report gives.
+   3. Run the verify commands from the resolved table on the result and fix anything red. That fix
+      goes into the merge commit.
+   4. Unless `--auto`, stop for confirmation before staging. Show each conflicted path with one line
+      on how it was resolved, `git diff -- <path> [<path>...]` over the conflicted paths (while they
+      are unstaged, a combined diff against both sides: the resolution), any fix the verify needed,
+      and the verify results. If the confirmation is refused, abort with
+      `reason=base-conflict-declined`.
+   5. Stage every path the resolution or a fix edited by name, then run the check below. It must
+      print nothing and exit `0`: it finds a conflict marker left in a resolution and a whitespace
+      error the branch's side brings.
+
+      ```bash
+      git add <path> [<path>...]       # never -A
+      git rm -q -- <path>              # a path resolved as deleted
+      ```
+
+      <!-- revloop:check id=merge-markers -->
+
+      ```bash
+      git diff --cached --check MERGE_HEAD -- <edited-path> [<edited-path>...]
+      ```
+
+   6. Commit with `git commit -F <scratch>/message.txt`. Keep git's subject,
+      `Merge remote-tracking branch 'origin/<target>' into <branch>`. The body names each conflicted
+      path and how it was resolved and any fix the verify needed, then carries the `Verified:` block
+      and the trailers from the resolved configuration. The merge commit is not step 4's: it takes
+      this round's number, and `onePerRound` does not fold it into step 4's commit.
+
+   Say in the report the target, each conflicted path and how it was resolved, the merge commit's
+   sha, and whether the run stopped for confirmation. The next trigger's review reads the
+   resolution.
 
    Pass `-u` only when the branch has no upstream. Sibling worktrees share `.git/config`, and `-u`
    writes it on every push: a push whose config write lost the lock exits `0` and leaves no
@@ -501,7 +596,7 @@ report with its reason.
 
    ```bash
    gh pr create --base <base> --title '<title>' --body-file <scratch>/body.md
-   gh api "repos/{owner}/{repo}/pulls/<n>" --jq '"pr_head=\(.head.sha) opened=\(.created_at)"'   # after creating
+   gh api "repos/{owner}/{repo}/pulls/<n>" --jq '"pr_head=\(.head.sha) opened=\(.created_at) base=\(.base.ref)"'   # after creating
    gh api -X PATCH "repos/{owner}/{repo}/pulls/<n>" -F body=@<scratch>/body.md \
      --jq '"pr=\(.number) body_chars=\(.body|length)"'   # updates go here
    ```
@@ -674,7 +769,8 @@ report with its reason.
 
    The backstop for step 3's skip: **if step 3 has not run at all this run and no row this read
    returns reads `at_head=true`, go back to 3 before composing anything.** "Has not run" is
-   literal: after the return step 3 has run, so this cannot fire twice.
+   literal: after the return step 3 has run, so this cannot fire twice. A merge commit step 5 made
+   this run counts as a run of step 3, because its resolution ran the verify commands.
 
    **Re-posting a trigger that went unanswered.** Post the second trigger only when all five of
    these hold:
@@ -1292,8 +1388,12 @@ report with its reason.
 
     - If even one item needs fixing, go back to step 3.
     - If every item is fixed, declined, or accepted, re-read step 1's `pr_head=`, run the
-      sufficiency test in [`rigor-levels.md`](rigor-levels.md), and then, last, run step 9's
-      active-marks read. Go to step 12 only when both pass and the read returns no row.
+      sufficiency test in [`rigor-levels.md`](rigor-levels.md), run step 5's base check against the
+      re-read's `base=`, and then, last, run step 9's active-marks read. Go to step 12 only when the
+      first two pass, the check prints `BASE=current` or `BASE=clean`, and the read returns no row.
+    - On `BASE=conflict`, do not converge: resolve, commit and push as step 5 says, then go on to
+      step 6. Step 7 opens the next round, which reviews the merge. Any other line of the check
+      takes its row in step 5.
     - If that read returns a row, or fails, do not converge: abort with
       `reason=unclassified-comment`, print each row and the comment's body in full, and say that
       each row's 👀 has to be removed before the command runs again, by the account that added
@@ -1541,9 +1641,19 @@ report with its reason.
     active-marks read once more, immediately before the fence below: the CI wait can last about
     18 minutes, and a pull request on which the read observes a 👀 from any account does not merge.
     A row, or a failed read, stops here with `reason=unclassified-comment`; print the rows and do not fire the fence. Then
-    merge with the fence. It re-runs the CI check itself and pins `sha=`, so it fails closed when
-    CI is no longer green or HEAD moved since the check. It does not read marks, so this read is
-    the only guard between a 👀, from any account, added during the wait and the merge.
+    read whether the target moved into a conflict during the wait:
+
+    ```bash
+    gh api "repos/{owner}/{repo}/pulls/<n>" --jq '"mergeable=\(.mergeable) state=\(.mergeable_state)"'
+    ```
+
+    On `mergeable=false` or `state=dirty`, stop with `reason=base-conflict-at-merge` and do not fire
+    the fence; the same command run again resolves the conflict in step 5. Read `mergeable=null`
+    once more a few seconds later. A second `null` or a failed read decides nothing: GitHub refuses
+    to merge a conflict, so the fence then fails closed. Then merge with the fence. It re-runs the
+    CI check itself and pins `sha=`, so it fails closed when CI is no longer green or HEAD moved
+    since the check. It does not read marks, so the active-marks read above is the only guard
+    between a 👀, from any account, added during the wait and the merge.
 
     <!-- revloop:fence id=merge -->
 
@@ -1685,8 +1795,8 @@ These branches have never been reached against live data. Most fail closed (towa
 `timeout` or an abort, never toward a wrong merge), but nothing guarantees they classify correctly.
 A round that takes one says so in the report and appends a field note. These do not fail closed:
 severity resolution and grading, step 7's trigger re-post, step 9's skip row, step 11's
-read-before-post, the marker read's `<oid>`, step 3's ledger line, step 2's carry, a review in its
-trigger's own second, and the one-runner rule.
+read-before-post, the marker read's `<oid>`, step 3's ledger line, step 2's carry, step 5's conflict
+resolution, a review in its trigger's own second, and the one-runner rule.
 
 - `VERDICT=reaction`.
 - The `--is-ancestor` `1` (diverged) and `128` (absent locally) aborts, with a bot review arriving
@@ -1745,6 +1855,13 @@ trigger's own second, and the one-runner rule.
 - Step 12's last read of the marks before a merge sits outside the merge fence, so none of the five
   rules reads a 👀, from any account, added in the seconds between that read and the fence's PUT. Putting it inside is
   a fence edit and a re-approval for every user. Does not fail closed.
+- Step 5's base check and conflict resolution, from a run: `BASE=conflict`, the resolution stop,
+  the merge commit, `base-conflict`, `base-conflict-declined`, `base-merge-refused` and
+  `base-check-failed`. Does not fail closed: a resolution that drops a side's change passes a verify
+  no test covers, and only the next round's review reads it.
+- Step 3's first-arrival skip into step 5's base check, and step 11's base check at the gate.
+- Step 12's mergeability read and `base-conflict-at-merge`. Fails closed.
+- Step 1's `merge-in-progress`. Fails closed.
 - Everything [`rigor-levels.md`](rigor-levels.md) adds beyond the floor: the round caps, the
   per-level sweep obligations, the rising-ceiling re-open, the sufficiency test (it cannot fail
   open), and the default level `standard`.

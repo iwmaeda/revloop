@@ -24,6 +24,11 @@ Fences: none changed.
   one `claude -p` child run per work worktree. With `--merge`, the session that started the run
   merges the converged ones one at a time, checking the base branch before each. Not available on
   Codex. See `procedures/parallel.md`.
+- The `remote-*` commands resolve a conflict with the pull request's target branch. Before each push
+  and at convergence, a run merges the target in when it conflicts, verifies the result and pushes
+  it, and the next round reviews it. Without `--auto` the run shows the resolution and stops before
+  committing it. A conflict that appears during the CI wait stops a `--merge` run before the merge.
+  `--parallel` takes a conflicting pull request, and its child resolves the conflict.
 
 ### Changed
 

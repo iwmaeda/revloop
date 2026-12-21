@@ -169,9 +169,10 @@ to 5. It needs the `claude` CLI and is not available on Codex. The specification
 [`procedures/parallel.md`](../procedures/parallel.md).
 
 - It takes your own open pull requests on the base branch, oldest first, skipping drafts, forks,
-  stacked pull requests, conflicts, a branch checked out in any worktree, and any pull request whose
-  files overlap one already taken. It prints every pull request with the reason it was skipped and
-  stops for confirmation unless `--auto`.
+  stacked pull requests, a branch checked out in any worktree, and any pull request whose files
+  overlap one already taken. A pull request that conflicts with the base branch is taken, and its
+  child resolves the conflict. It prints every pull request with the reason it was skipped and stops
+  for confirmation unless `--auto`.
 - Each pull request gets a work worktree and a child run of the same command, started with
   `claude -p … --auto --permission-mode auto` and the run's `--rigor`, `--max-rounds`, `--timeout`
   and `--config`. A child never merges.

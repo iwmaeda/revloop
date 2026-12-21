@@ -50,18 +50,21 @@ The flags are the run's, parsed and checked by step 1. `--merge` and `--auto` ac
 3. Choose. Walk the pull requests in ascending number and take each that no row excludes, until `n`
    are taken. Print every pull request with its outcome.
 
-   | Excluded as            | When                                                                   |
-   | ---------------------- | ---------------------------------------------------------------------- |
-   | `fork-head`            | `repo=` is not this repository                                         |
-   | `draft`                | `draft=true`                                                           |
-   | `stacked`              | `base=` is not the resolved base branch                                |
-   | `not-yours`            | `author=` is not the viewer                                            |
-   | `checked-out`          | A worktree has `ref` checked out, this checkout included               |
-   | `conflicts`            | `mergeable=false`, or `state=dirty`                                    |
-   | `mergeability-unknown` | `mergeable=null` on the second read                                    |
-   | `local-diverged`       | A local `ref` exists, differs from `oid=` and is not an ancestor of it |
-   | `overlaps #<m>`        | A file it changes is one a pull request already taken changes          |
-   | `next-run`             | `n` are already taken                                                  |
+   | Excluded as      | When                                                                   |
+   | ---------------- | ---------------------------------------------------------------------- |
+   | `fork-head`      | `repo=` is not this repository                                         |
+   | `draft`          | `draft=true`                                                           |
+   | `stacked`        | `base=` is not the resolved base branch                                |
+   | `not-yours`      | `author=` is not the viewer                                            |
+   | `checked-out`    | A worktree has `ref` checked out, this checkout included               |
+   | `local-diverged` | A local `ref` exists, differs from `oid=` and is not an ancestor of it |
+   | `overlaps #<m>`  | A file it changes is one a pull request already taken changes          |
+   | `next-run`       | `n` are already taken                                                  |
+
+   A pull request that conflicts with its base, `mergeable=false` or `state=dirty`, is taken: its
+   child merges the base in and resolves the conflict, as step 5 of [`remote-loop.md`](remote-loop.md)
+   says. Print it as `conflicts (the child resolves)`, and one still `mergeable=null` on the second
+   read as `mergeability unknown`.
 
    Step 5 brings a local `ref` that is behind `oid=` up to it. For a pull request excluded as
    `checked-out` by this checkout, say that switching the checkout to the base branch lets the next
@@ -71,8 +74,8 @@ The flags are the run's, parsed and checked by step 1. `--merge` and `--auto` ac
    If nothing is taken, report and finish.
 
 4. Show the plan and stop for confirmation, unless `--auto`. Print the table, each child's command
-   line in full, and that the children run with `--auto`: they commit, push and reply without
-   stopping. This stop is the approval for that.
+   line in full, and that the children run with `--auto`: they commit, push, reply and resolve a
+   conflict with the base without stopping. This stop is the approval for that.
 
 5. Make each worktree. For each pull request taken, from this checkout:
 
@@ -152,7 +155,8 @@ The flags are the run's, parsed and checked by step 1. `--merge` and `--auto` ac
       own ledger records it. Run `git -C "<mt>" merge --no-ff --no-edit "origin/<base>"`, then the
       `setup` and verify commands in `<mt>`. Skip as `base-conflict` if the merge stops, or
       `merge-result-red` if a command fails. Then `git worktree remove "<mt>"`; step 9's fence
-      removes it if that refuses. Nothing from it is pushed.
+      removes it if that refuses. Nothing from it is pushed. A later run of the command on a pull
+      request skipped as `base-conflict` resolves the conflict.
 
    3. `cd "<wt>"`, then run, in this order and as [`remote-loop.md`](remote-loop.md) step 12 fires
       them, its `wait-ci` fence, its step 9 active-marks read with the pull request's `opened=`, and
@@ -214,6 +218,7 @@ field note under the rules of [`remote-loop.md`](remote-loop.md).
 - **A child's fence fired in the background.** `claude -p` waits for background tasks only up to
   `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS`; a longer wait ends the child with no `RUN=` line.
 - **Step 7's checks of a child's claim.** Never failed. They do not re-read the verdict.
+- **A child that resolves a conflict with the base.** No conflicting pull request has been taken.
 - **Step 8's merge built over a moved base.** Does not fail closed: verify may pass a broken merge.
 - **Step 8's serial merges, and `MERGE=failed` between them.**
 - **Step 9 after a child was stopped mid-run.**
