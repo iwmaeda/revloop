@@ -220,7 +220,8 @@ entry point.
    Then push, and create the pull request if none exists. This is [`remote-loop.md`](remote-loop.md)
    steps 5 and 6 unchanged: never `--force`, `-u` only when the branch has no upstream and the
    upstream read back after it, the create-if-none rule, the body passed as a file, and updates
-   through REST and not `gh pr edit`.
+   through REST and not `gh pr edit`. The exception is step 5's base check: this loop never merges
+   the target branch in.
 
    ```bash
    gh pr list --head "$(git branch --show-current)" --state open --json number,url  # THIS round's read

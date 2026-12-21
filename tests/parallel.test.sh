@@ -27,7 +27,9 @@ expect "children never get the merge"            "$FLAT" 'Never pass `--merge`, 
 expect "children run unattended"                 "$FLAT" 'the children run with `--auto`'
 expect "the parent checks a child's claim"       "$FLAT" '`child-claim-mismatch`'
 expect "merges go one at a time, oldest first"   "$FLAT" 'in ascending number, one at a time'
-expect "a moved base is checked before a merge"  "$FLAT" 'git merge-base --is-ancestor "origin/<base>" "<head>"'
+expect "a moved base is checked before a merge"  "$FLAT" 'gh api "repos/{owner}/{repo}/compare/<base>...<head>"'
+expect "GitHub's own merge is verified"         "$FLAT" 'git fetch -q origin "refs/pull/<pr>/merge"'
+expect "a stale merge ref skips"                "$FLAT" '`merge-ref-stale`'
 expect "an overlap with the moved base skips"    "$FLAT" '`base-overlap`'
 expect "a red merge result skips"                "$FLAT" '`merge-result-red`'
 expect "a failed merge stops the merging"        "$FLAT" 'On `MERGE=failed`, stop merging and never re-fire the PUT'
@@ -37,7 +39,7 @@ refute "the procedure never deletes by force"    "$FLAT" 'git branch -D'
 refute "nor removes a worktree by force"         "$FLAT" 'worktree remove --force'
 expect "it never removes another run's worktree" "$FLAT" 'Never remove one here.'
 expect "an untracked config file stops it"       "$FLAT" '`reason=config-untracked`'
-expect "the marks are read after the CI wait"    "$FLAT" "its \`wait-ci\` fence, its step 9 active-marks read with the pull request's \`opened=\`, and its \`merge\` fence"
+expect "the marks are read after the CI wait"    "$FLAT" "its \`wait-ci\` fence, its step 9 active-marks read with the pull request's \`opened=\`, its mergeability read, and its \`merge\` fence"
 expect "the merge stop shows each child's report" "$FLAT" "show its child's report"
 expect "a child's ledger is swept before removal" "$FLAT" 'revloop/worktrees.txt`, run the `worktree-teardown` fence'
 expect "a child gets --config as an absolute path" "$FLAT" 'add it as an absolute path into this checkout'
@@ -52,9 +54,15 @@ expect "local-loop keeps the same push rule" "$(tr '\n' ' ' < "$ROOT/procedures/
 refute "nor is a sweep from the checkout asked"  "$FLAT" 'Then run the `worktree-teardown` fence from this checkout'
 
 # --- the exclusions ---
-for r in fork-head draft stacked not-yours checked-out conflicts mergeability-unknown local-diverged 'overlaps #<m>' next-run; do
+for r in fork-head draft stacked not-yours checked-out local-diverged 'overlaps #<m>' next-run; do
   expect "the table excludes as $r" "$(grep -E '^ *\| `' "$P")" "| \`$r\`"
 done
+# A conflict with the base is the child's to resolve, so it excludes nothing.
+for r in conflicts mergeability-unknown; do
+  refute "the table does not exclude as $r" "$(grep -E '^ *\| `' "$P")" "| \`$r\`"
+done
+expect "a conflicting pull request is taken"     "$FLAT" 'A pull request that conflicts with its base, `mergeable=false` or `state=dirty`, is taken'
+expect "the plan says children resolve conflicts" "$FLAT" 'they commit, push, reply and resolve a conflict with the base without stopping'
 
 # --- the wiring in remote-loop.md ---
 RFLAT=$(tr '\n' ' ' < "$R" | tr -s ' ')

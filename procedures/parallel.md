@@ -50,18 +50,21 @@ The flags are the run's, parsed and checked by step 1. `--merge` and `--auto` ac
 3. Choose. Walk the pull requests in ascending number and take each that no row excludes, until `n`
    are taken. Print every pull request with its outcome.
 
-   | Excluded as            | When                                                                   |
-   | ---------------------- | ---------------------------------------------------------------------- |
-   | `fork-head`            | `repo=` is not this repository                                         |
-   | `draft`                | `draft=true`                                                           |
-   | `stacked`              | `base=` is not the resolved base branch                                |
-   | `not-yours`            | `author=` is not the viewer                                            |
-   | `checked-out`          | A worktree has `ref` checked out, this checkout included               |
-   | `conflicts`            | `mergeable=false`, or `state=dirty`                                    |
-   | `mergeability-unknown` | `mergeable=null` on the second read                                    |
-   | `local-diverged`       | A local `ref` exists, differs from `oid=` and is not an ancestor of it |
-   | `overlaps #<m>`        | A file it changes is one a pull request already taken changes          |
-   | `next-run`             | `n` are already taken                                                  |
+   | Excluded as      | When                                                                   |
+   | ---------------- | ---------------------------------------------------------------------- |
+   | `fork-head`      | `repo=` is not this repository                                         |
+   | `draft`          | `draft=true`                                                           |
+   | `stacked`        | `base=` is not the resolved base branch                                |
+   | `not-yours`      | `author=` is not the viewer                                            |
+   | `checked-out`    | A worktree has `ref` checked out, this checkout included               |
+   | `local-diverged` | A local `ref` exists, differs from `oid=` and is not an ancestor of it |
+   | `overlaps #<m>`  | A file it changes is one a pull request already taken changes          |
+   | `next-run`       | `n` are already taken                                                  |
+
+   A pull request that conflicts with its base, `mergeable=false` or `state=dirty`, is taken: its
+   child merges the base in and resolves the conflict, as step 5 of [`remote-loop.md`](remote-loop.md)
+   says. Print it as `conflicts (the child resolves)`, and one still `mergeable=null` on the second
+   read as `mergeability unknown`.
 
    Step 5 brings a local `ref` that is behind `oid=` up to it. For a pull request excluded as
    `checked-out` by this checkout, say that switching the checkout to the base branch lets the next
@@ -71,8 +74,8 @@ The flags are the run's, parsed and checked by step 1. `--merge` and `--auto` ac
    If nothing is taken, report and finish.
 
 4. Show the plan and stop for confirmation, unless `--auto`. Print the table, each child's command
-   line in full, and that the children run with `--auto`: they commit, push and reply without
-   stopping. This stop is the approval for that.
+   line in full, and that the children run with `--auto`: they commit, push, reply and resolve a
+   conflict with the base without stopping. This stop is the approval for that.
 
 5. Make each worktree. For each pull request taken, from this checkout:
 
@@ -130,38 +133,69 @@ The flags are the run's, parsed and checked by step 1. `--merge` and `--auto` ac
 
    For each pull request:
 
-   1. Read where the base branch is now:
+   1. Ask GitHub whether the head holds the base branch as it is now:
 
       ```bash
-      git fetch
-      git merge-base --is-ancestor "origin/<base>" "<head>"     # 0: the head holds the base
+      gh api "repos/{owner}/{repo}/compare/<base>...<head>" --jq '"behind=\(.behind_by)"'
       ```
 
-   2. Exit `0` goes to 3. Exit `1` means the base has moved past the head; any other exit skips the
-      pull request as `base-unknown`. When the base has moved, compare what each side changed since
-      their merge base:
+   2. `behind=0` goes to 3. A failed read skips the pull request as `base-unknown`. Otherwise the
+      base has moved past the head: compare what each side changed since their merge base.
 
       ```bash
-      git diff --name-only "$(git merge-base "origin/<base>" "<head>")" "origin/<base>"
-      git diff --name-only "$(git merge-base "origin/<base>" "<head>")" "<head>"
+      export GIT_NO_REPLACE_OBJECTS=1                 # in the same call as the reads below
+      git fetch -q origin "+refs/heads/<base>:refs/remotes/origin/<base>" &&
+        mb=$(git merge-base refs/remotes/origin/<base> "<head>") &&
+        git diff-tree -r --no-renames --ignore-submodules=none --name-only "$mb" refs/remotes/origin/<base> &&
+        echo -- &&
+        git diff-tree -r --no-renames --ignore-submodules=none --name-only "$mb" "<head>"
       ```
 
-      If a file is on both lists, skip the pull request as `base-overlap`. Otherwise build the
-      merge in a worktree `<mt>` made at `<head>` with step 3's block of
-      [`remote-loop.md`](remote-loop.md), run with `<wt>` as the working directory so that `<wt>`'s
-      own ledger records it. Run `git -C "<mt>" merge --no-ff --no-edit "origin/<base>"`, then the
-      `setup` and verify commands in `<mt>`. Skip as `base-conflict` if the merge stops, or
-      `merge-result-red` if a command fails. Then `git worktree remove "<mt>"`; step 9's fence
+      The lists come from the plumbing `diff-tree`, which reads no diff presentation setting, and
+      name both ends of a rename. A non-zero exit skips the pull request as `base-unknown`. If a
+      file is on both lists, skip the pull request as `base-overlap`. Otherwise verify the
+      merge GitHub built, never one built here: local configuration and attributes can change a
+      local merge's tree. Read GitHub's test merge and the base branch's tip, and fetch the merge:
+
+      ```bash
+      gh api "repos/{owner}/{repo}/pulls/<pr>" --jq '"mergeable=\(.mergeable) merge=\(.merge_commit_sha)"'
+      gh api "repos/{owner}/{repo}/git/ref/heads/<base>" --jq '"base_oid=\(.object.sha)"'
+      export GIT_NO_REPLACE_OBJECTS=1                 # in the same call as the two lines below
+      git fetch -q origin "refs/pull/<pr>/merge"
+      git rev-parse FETCH_HEAD FETCH_HEAD^1 FETCH_HEAD^2
+      ```
+
+      `mergeable=false` skips the pull request as `base-conflict`; a later run of the command on it
+      resolves the conflict. Go on only when the three ids are `merge=`, `base_oid=` and `<head>`,
+      in that order. Otherwise read all of it once more a few seconds later, and skip as
+      `merge-ref-stale` if it still differs. Then make a worktree `<mt>` at `merge=` with step 3's
+      block of [`remote-loop.md`](remote-loop.md), run with `<wt>` as the working directory so that
+      `<wt>`'s own ledger records it and with `GIT_NO_REPLACE_OBJECTS=1` exported in the same call.
+      Check that `<mt>`'s index holds GitHub's tree before verifying it, and skip as
+      `merge-ref-stale` if not. The check compares objects, so no diff, submodule or file-mode
+      setting changes its answer:
+
+      ```bash
+      export GIT_NO_REPLACE_OBJECTS=1                 # in the same call as the lines below
+      [ "$(git -C "<mt>" write-tree)" = "$(git rev-parse "<merge>^{tree}")" ] && echo tree=github
+      ```
+
+      The worktree's files are checked out through the repository's own filters and attributes,
+      as every local verify run is.
+
+      Then run the `setup` and verify commands in `<mt>`. Skip as `merge-result-red` if a command
+      fails. Then `git worktree remove "<mt>"`; step 9's fence
       removes it if that refuses. Nothing from it is pushed.
 
    3. `cd "<wt>"`, then run, in this order and as [`remote-loop.md`](remote-loop.md) step 12 fires
-      them, its `wait-ci` fence, its step 9 active-marks read with the pull request's `opened=`, and
-      its `merge` fence. Then `cd "<checkout>"`.
+      them, its `wait-ci` fence, its step 9 active-marks read with the pull request's `opened=`, its
+      mergeability read, and its `merge` fence. Then `cd "<checkout>"`.
 
    A CI verdict other than `ALL_PASS` skips the pull request, and so does a marks row or a failed
-   read, as `unclassified-comment`. On `MERGE=ok`, go on to the next. On `MERGE=abort`, skip this one
-   and go on. On `MERGE=failed`, stop merging and never re-fire the PUT. After the last, run
-   `git pull --ff-only` in this checkout when it is on the base branch.
+   read, as `unclassified-comment`, and `mergeable=false` or `state=dirty`, as `base-conflict`. On
+   `MERGE=ok`, go on to the next. On `MERGE=abort`, skip this one and go on. On `MERGE=failed`, stop
+   merging and never re-fire the PUT. After the last, run `git pull --ff-only` in this checkout when
+   it is on the base branch.
 
 9. Remove every worktree step 5 made, on every ending from step 5 on. If this run must end while a
    child is still running, stop that child's background task first.
@@ -214,7 +248,9 @@ field note under the rules of [`remote-loop.md`](remote-loop.md).
 - **A child's fence fired in the background.** `claude -p` waits for background tasks only up to
   `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS`; a longer wait ends the child with no `RUN=` line.
 - **Step 7's checks of a child's claim.** Never failed. They do not re-read the verdict.
+- **A child that resolves a conflict with the base.** No conflicting pull request has been taken.
 - **Step 8's merge built over a moved base.** Does not fail closed: verify may pass a broken merge.
+- **Step 8's fetch of GitHub's test merge, and `merge-ref-stale`.** Fails closed.
 - **Step 8's serial merges, and `MERGE=failed` between them.**
 - **Step 9 after a child was stopped mid-run.**
 - **Concurrent fetches in sibling worktrees.**

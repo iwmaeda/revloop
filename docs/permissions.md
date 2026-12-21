@@ -64,10 +64,11 @@ removes it without `--force`, after stashing what is left over.
 
 To grant subcommands individually instead, use `Bash(git status:*)`, `Bash(git diff:*)`,
 `Bash(git log:*)`, `Bash(git add:*)`, `Bash(git commit:*)`, `Bash(git checkout:*)`,
-`Bash(git branch:*)`, `Bash(git push:*)`, `Bash(git rev-parse:*)`, `Bash(git merge-base:*)`,
-`Bash(git fetch:*)`, `Bash(git switch:*)`, `Bash(git ls-files:*)`, `Bash(git pull:*)`,
-`Bash(git worktree:*)`, `Bash(git stash:*)`, `Bash(git restore:*)` and
-`Bash(git check-ignore:*)`.
+`Bash(git branch:*)`, `Bash(git push:*)`, `Bash(git rev-parse:*)`, `Bash(git merge:*)`,
+`Bash(git merge-base:*)`, `Bash(git fetch:*)`, `Bash(git switch:*)`, `Bash(git ls-files:*)`,
+`Bash(git pull:*)`, `Bash(git worktree:*)`, `Bash(git stash:*)`, `Bash(git restore:*)`,
+`Bash(git rm:*)`, `Bash(git cat-file:*)`, `Bash(git write-tree:*)`, `Bash(git diff-tree:*)`
+and `Bash(git check-ignore:*)`.
 
 ## What is not pre-approved
 
@@ -116,10 +117,10 @@ already allowed is a bug: report it with the prompt text and the rule you grante
 ## Codex: approval policy and sandbox
 
 Codex runs commands in a sandbox and asks for approval when one needs more than the sandbox allows.
-In the default workspace sandbox, `gh` calls need network access, and `git fetch`, `git commit` and
-`git push` need to write to `.git`, which stays read-only even when network access is granted. So
-most steps of a run ask. `--auto` skips revloop's own confirmation stops; it does not grant access
-or answer the host's approvals.
+In the default workspace sandbox, `gh` calls need network access, and `git fetch`, `git commit`,
+`git merge` and `git push` need to write to `.git`, which stays read-only even when network access
+is granted. So most steps of a run ask. `--auto` skips revloop's own confirmation stops; it does not
+grant access or answer the host's approvals.
 
 ### Auto-review
 
@@ -149,7 +150,7 @@ approvals_reviewer = "auto_review"
 ### Network access for the sandbox
 
 Optional. With network access, `gh` calls run inside the sandbox, so they are neither approved nor
-reviewed. `git fetch`, `git commit` and `git push` still ask, for `.git`. Where local Codex
+reviewed. `git fetch`, `git commit`, `git merge` and `git push` still ask, for `.git`. Where local Codex
 configuration controls the sandbox, add this to the same file:
 
 ```toml
