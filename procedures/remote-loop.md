@@ -253,13 +253,16 @@ report with its reason.
 
       ```bash
       git restore --staged -- <staged-path> [<staged-path>...]   # the named paths that are staged
-      git stash push --include-untracked -m "revloop:<branch>" -- <path> [<path>...]
-      git status --porcelain -uall -- <path> [<path>...]   # must print nothing
+      git stash push --all -m "revloop:<branch>" -- <path> [<path>...]
+      git status --porcelain -uall --ignored -- <path> [<path>...]   # must print nothing
       git stash list -1 --format='%H %gs'                  # the id to carry; the message must be this run's
       ```
 
-      If the push exits non-zero or the status prints anything, abort with `reason=carry-failed`.
-      The change is still in the checkout; name and keep an entry carrying this run's message.
+      `--all` with the pathspec also takes a named path that is ignored, such as an addition staged
+      with `git add -f`, which `--include-untracked` leaves behind with exit `0`. If the push exits
+      non-zero, the status prints anything, or the newest entry's message is not this run's, abort
+      with `reason=carry-failed`. The change is still in the checkout; name and keep an entry
+      carrying this run's message.
 
    3. On a topic branch, release it with `git switch <base>`. If that fails, recover with
       `reason=checkout-busy`.
@@ -292,8 +295,8 @@ report with its reason.
 
    A worktree under `.revloop/worktrees/` that this run did not make is another run's, running or
    interrupted. Never remove it. When the block refuses its path, or git refuses a branch it holds,
-   name it in the report: running the same command inside it resumes that run there, and
-   `git worktree remove <path>` from the invoking checkout removes it once its work is pushed.
+   name it in the report: running the same command inside it resumes that run there, and step 12's
+   kept-worktree bullet says how it is removed once its work is pushed.
 
    <!-- revloop:block id=work-worktree -->
 
@@ -1308,9 +1311,16 @@ report with its reason.
       back first with `git -C "<wt>" stash apply <id>` and drop the entry as step 2's substep 5 does;
       if that apply fails, name the entry. Then stop as above. The branch stays checked out in the
       kept worktree, so the resume is the same command run inside it, never a `git switch` in the
-      invoking checkout. Nothing else removes it.
+      invoking checkout. Nothing else removes it. Read the refusal before naming a removal: a plain
+      `git worktree remove <path>` from the invoking checkout works once its work is pushed only
+      when git refused for local changes. For a locked worktree, give `git worktree unlock <path>`
+      first. git never removes a worktree holding submodules without `--force`, so say so: the
+      user runs `git worktree remove --force <path>` after checking it holds nothing unpushed, and
+      this procedure never does.
     - After `MERGE=ok`, restore nothing, even when the branch still equals step 2's start point:
-      run `git pull --ff-only` in the invoking checkout when it is on the base branch, and delete a
+      run `git pull --ff-only` in the invoking checkout when it is on the base branch and its
+      `git status --porcelain -uall` prints nothing; otherwise say the local base branch was not
+      updated and print that status, since an edit step 2 left there can block the pull. Delete a
       branch step 2 created with `git branch -d`. Never `-D`. Name a leftover entry, with no command
       to apply it.
     - On any other ending, restore. When `git rev-parse <branch>` still equals step 2's start point,
@@ -1332,7 +1342,8 @@ report with its reason.
     When this run is in place in a linked worktree, run the fence only if this run used step 3's
     block. Without a ledger the fence prints `reason=inside-worktree`, and the worktree is not this
     run's to remove. When it is under the main worktree's `.revloop/worktrees/`, say that it stays
-    and that `git worktree remove <path>` from the main worktree removes it once its work is pushed.
+    and how it is removed once its work is pushed, as the kept-worktree bullet above gives it, from
+    the main worktree.
 
     <!-- revloop:fence id=worktree-teardown -->
 
@@ -1532,17 +1543,21 @@ report with its reason.
       any other state, or a status read that itself failed. Quote the response body in the report
       and read the pull request before acting. **Never re-fire the PUT on this signal alone.**
 
-    Only after `MERGE=ok`, in place in the main worktree:
+    Only after `MERGE=ok`, in place in the main worktree, and only when `git status --porcelain -uall`
+    prints nothing (step 4 leaves the user's own edits in place, and one can block the checkout):
 
     ```bash
     git checkout <base> && git pull
     ```
 
+    When the status prints anything, say that the local base branch was not updated and print it.
+
     In a work worktree the removal's `MERGE=ok` bullet does this instead. In place in a linked
     worktree, the base branch may be checked out in another worktree, where git refuses the
     checkout: stay on the topic branch, and run `git -C "<main>" pull --ff-only` when the main
-    worktree, the first `worktree` line of `git worktree list --porcelain`, is on the base branch.
-    Otherwise say that the local base branch was not updated.
+    worktree, the first `worktree` line of `git worktree list --porcelain`, is on the base branch
+    and `git -C "<main>" status --porcelain -uall` prints nothing. Otherwise say that the local base
+    branch was not updated, and print that status when it was the reason.
 
 ## Notes
 

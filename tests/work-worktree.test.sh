@@ -134,7 +134,7 @@ drop() { # drop <dir> <id>: step 2's drop line, as written
 
 H=$(new_repo carry)
 printf 'two\n' >> "$H/a.txt"; printf 'new\n' > "$H/b.txt"; printf 'mine\n' > "$H/other.txt"
-git -C "$H" stash push -q --include-untracked -m "revloop:feat/c" -- a.txt b.txt
+git -C "$H" stash push -q --all -m "revloop:feat/c" -- a.txt b.txt
 same   "the owned paths leave the checkout" "$(git -C "$H" status --porcelain -uall -- a.txt b.txt)" ""
 ENTRY=$(git -C "$H" stash list -1 --format='%H %gs')
 ID=${ENTRY%% *}
@@ -165,7 +165,7 @@ printf 'gone\n' > "$X/d.txt"; printf 'old\n' > "$X/o.txt"; git -C "$X" add d.txt
 git -C "$X" -c user.email=t@example.com -c user.name=t commit -q -m more
 git -C "$X" rm -q d.txt; git -C "$X" mv o.txt n.txt; printf 'fresh\n' > "$X/f.txt"; git -C "$X" add f.txt
 git -C "$X" restore --staged -- d.txt o.txt n.txt f.txt
-git -C "$X" stash push -q --include-untracked -m "revloop:feat/m" -- d.txt o.txt n.txt f.txt; RC=$?
+git -C "$X" stash push -q --all -m "revloop:feat/m" -- d.txt o.txt n.txt f.txt; RC=$?
 same "unstaged, the moves stash cleanly"  "$RC" "0"
 same "and leave the checkout clean"       "$(git -C "$X" status --porcelain -uall)" ""
 XID=$(git -C "$X" stash list -1 --format=%H)
@@ -174,6 +174,22 @@ WX="$X/.revloop/worktrees/revloop-wt-m"
 git -C "$WX" stash apply -q "$XID"
 same "the worktree holds the deletion, the rename and the new file" \
   "$(git -C "$WX" status --porcelain -uall | sort | tr '\n' ' ')" " D d.txt  D o.txt ?? f.txt ?? n.txt "
+
+# An addition staged with git add -f is ignored once unstaged: --include-untracked
+# leaves it behind with exit 0 and a clean status, which is why step 2 uses --all.
+I=$(new_repo forced)
+mkdir -p "$I/node_modules"; printf 'forced\n' > "$I/node_modules/kept.js"
+git -C "$I" add -f node_modules/kept.js; git -C "$I" restore --staged -- node_modules/kept.js
+git -C "$I" stash push -q --include-untracked -m probe -- node_modules/kept.js; RC=$?
+same "--include-untracked exits 0 on an ignored addition" "$RC" "0"
+same "but makes no entry"                                 "$(git -C "$I" stash list | wc -l | tr -d ' ')" "0"
+same "and the plain status does not show it"              "$(git -C "$I" status --porcelain -uall -- node_modules/kept.js)" ""
+git -C "$I" stash push -q --all -m "revloop:feat/i" -- node_modules/kept.js
+same "--all with the pathspec carries it"                 "$(git -C "$I" stash list -1 --format=%gs)" "On main: revloop:feat/i"
+same "and --ignored shows it left the checkout"           "$(git -C "$I" status --porcelain -uall --ignored -- node_modules/kept.js)" ""
+OUT=$(create "$I" feat/i new i)
+git -C "$I/.revloop/worktrees/revloop-wt-i" stash apply -q "$(git -C "$I" stash list -1 --format=%H)"
+same "and the worktree holds it"                          "$(cat "$I/.revloop/worktrees/revloop-wt-i/node_modules/kept.js")" "forced"
 
 # --- the fence and a work worktree -------------------------------------------
 # The block records nothing, so the checkout's fence names a dirty work

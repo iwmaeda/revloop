@@ -138,19 +138,19 @@ round).
 A run works in a git worktree of its own, at `.revloop/worktrees/revloop-wt-<slug>` inside the
 checkout, and removes it on every ending. `--no-worktree` keeps the run in the checkout.
 
-| Situation                                     | Behaviour                                                           |
-| --------------------------------------------- | ------------------------------------------------------------------- |
-| Uncommitted changes in the checkout           | The ones the change owns move into the worktree, unstaged           |
-| A staged path the change does not own         | Abort (`staged-unowned`); unstage or commit it first                |
-| Started on a topic branch                     | The checkout switches to the base branch to free the branch         |
-| Creating the worktree fails                   | The change goes back to the checkout, then the run aborts           |
-| Applying the change in the worktree fails     | The worktree and the stash entry stay, and the report names both    |
-| The run makes no commit and does not merge    | The checkout goes back to where it was, with the change             |
-| The run leaves uncommitted work after commits | It is kept as a stash entry named `revloop:<branch> leftover`       |
-| The leftover cannot be stashed or removed     | The worktree stays, and the report names it                         |
-| A merge                                       | The checkout pulls the base branch; a branch the run cut is deleted |
-| Started inside a linked worktree              | The run stays there                                                 |
-| git tracks a file under `.revloop/`           | Abort (`worktree-root-unavailable`); use `--no-worktree`            |
+| Situation                                     | Behaviour                                                         |
+| --------------------------------------------- | ----------------------------------------------------------------- |
+| Uncommitted changes in the checkout           | The ones the change owns move into the worktree, unstaged         |
+| A staged path the change does not own         | Abort (`staged-unowned`); unstage or commit it first              |
+| Started on a topic branch                     | The checkout switches to the base branch to free the branch       |
+| Creating the worktree fails                   | The change goes back to the checkout, then the run aborts         |
+| Applying the change in the worktree fails     | The worktree and the stash entry stay, and the report names both  |
+| The run makes no commit and does not merge    | The checkout goes back to where it was, with the change           |
+| The run leaves uncommitted work after commits | It is kept as a stash entry named `revloop:<branch> leftover`     |
+| The leftover cannot be stashed or removed     | The worktree stays, and the report names it                       |
+| A merge                                       | A clean checkout pulls the base branch; a branch the run cut goes |
+| Started inside a linked worktree              | The run stays there                                               |
+| git tracks a file under `.revloop/`           | Abort (`worktree-root-unavailable`); use `--no-worktree`          |
 
 No fence removes a work worktree, so an interrupted run's worktree stays with its change. Running
 the same command inside it resumes that run there; `git worktree remove <path>` removes it.
