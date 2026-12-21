@@ -1313,10 +1313,14 @@ report with its reason.
     - Otherwise, or when that switch or apply fails, keep the entry and the branch, and report the
       entry's id and its message. When `git status --porcelain` in the invoking checkout shows an
       unmerged path, the apply stopped partway: say so, name the paths, and say to resolve them
-      there and then `git stash drop` the entry. Give no switch command, which git refuses over an
-      unmerged index. Otherwise report `git switch <branch> && git stash apply <id>`.
+      there and then `git stash drop` the entry. Otherwise report
+      `git switch <branch> && git stash apply <id>`.
     - On an abort that leaves a pushed branch and a removed worktree, say in the report how to
       resume: `git switch <branch>` in the invoking checkout and run the same command again.
+    - An unmerged path the restore left overrides every switch command this step and
+      [`local-loop.md`](local-loop.md) step 11 would give, the resume included: git refuses a switch
+      over an unmerged index, and `--discard-changes` would lose the leftovers. Give only the
+      resolve-then-drop recovery, and say the resume follows it.
 
     When this run is in place in a linked worktree, run the fence only if this run used step 3's
     block. Without a ledger the fence prints `reason=inside-worktree`, and the worktree is not this
