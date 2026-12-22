@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Pins the rules of procedures/parallel.md that keep a parallel run safe, and
-# runs its two stock-taking jq programs against recorded REST payloads.
+# runs the stock-taking jq programs it takes from procedures/pr-order.md against
+# recorded REST payloads. tests/pr-order.test.sh runs the block around them.
 # Needs a jq binary, pinned in mise.toml, for the second half.
 # Literal backticks are the text under test, not expansions.
 # shellcheck disable=SC2016
@@ -12,6 +13,7 @@ echo "parallel:"
 
 P="$ROOT/procedures/parallel.md"
 R="$ROOT/procedures/remote-loop.md"
+O="$ROOT/procedures/pr-order.md"
 if [ ! -f "$P" ]; then
   FAIL=$((FAIL + 1)); printf '  FAIL procedures/parallel.md is missing\n'
   summary "parallel"; exit 1
@@ -54,9 +56,22 @@ expect "local-loop keeps the same push rule" "$(tr '\n' ' ' < "$ROOT/procedures/
 refute "nor is a sweep from the checkout asked"  "$FLAT" 'Then run the `worktree-teardown` fence from this checkout'
 
 # --- the exclusions ---
-for r in fork-head draft stacked not-yours checked-out local-diverged 'overlaps #<m>' next-run; do
+for r in 'after #<m>' order-unknown stacked 'overlaps #<m>' next-run; do
   expect "the table excludes as $r" "$(grep -E '^ *\| `' "$P")" "| \`$r\`"
 done
+expect "and as whatever skip= says"              "$(grep -E '^ *\| Its' "$P")" '| Its `skip=`'
+for r in fork-head draft not-yours base-head odd-ref checked-out local-diverged; do
+  expect "skip= can say $r" "$(grep -E '^ *\| `' "$O")" "| \`$r\`"
+done
+expect "stock is taken with the shared block"    "$FLAT" 'Run the `open-prs` block of [`pr-order.md`](pr-order.md)'
+expect "only ready pull requests are walked"     "$FLAT" 'Walk `ready=` in ascending number'
+
+# --- the choice ---
+expect "without --auto it asks with checkboxes"  "$FLAT" 'Without `--auto`, ask with checkboxes'
+expect "--auto asks when a choice is left"       "$FLAT" 'With `--auto`, ask the same question only when step 3 excluded one as `overlaps` or `next-run`'
+expect "the answer is the approval"              "$FLAT" 'The answer is the approval for what the children do.'
+expect "the caps hold over an answer"            "$FLAT" "walk the chosen ones through step 3's \`overlaps\` and \`next-run\` rows again"
+expect "nothing unchosen is added"               "$FLAT" 'Never add one that was not chosen.'
 # A conflict with the base is the child's to resolve, so it excludes nothing.
 for r in conflicts mergeability-unknown; do
   refute "the table does not exclude as $r" "$(grep -E '^ *\| `' "$P")" "| \`$r\`"
@@ -78,15 +93,16 @@ if ! command -v jq >/dev/null 2>&1; then
   summary "parallel"; exit $?
 fi
 FX="$ROOT/tests/fixtures/parallel"
-PULLS=$(grep -F -- "--jq '.[]|\"\\(.number) draft=" "$P" | sed -E "s/^[^']*'(.*)'[[:space:]]*\$/\\1/")
-FILES=$(grep -F -- "--jq '.[]|.filename" "$P" | sed -E "s/^.*--jq '(.*)'[[:space:]]*\$/\\1/")
+PULLS=$(grep "^J='" "$O" | sed -E "s/^J='(.*)'\$/\\1/")
+FILES=$(grep -F -- "--jq '.[]|.filename" "$O" | sed -E "s/^.*--jq '(.*)'[[:space:]]*\$/\\1/")
 expect "the pull-request program is lifted" "$PULLS" '.number'
 expect "the files program is lifted"        "$FILES" '.filename'
 
 o=$(jq -r "$PULLS" < "$FX/pulls.json")
-expect "a row carries every key"      "$o" "12 draft=false repo=o/r base=main author=me oid=1111111111111111111111111111111111111111 ref=feat/a"
-expect "a draft says so"              "$o" "13 draft=true"
-expect "a deleted head repo reads -"  "$o" "14 draft=false repo=- base=feat/a author=someone"
+expect "a row carries every field"    "$o" "12 1111111111111111111111111111111111111111 main o/r feat/a false me 2026-12-01T09:00:00Z ,, title=Add a"
+expect "a draft says so"              "$o" "main o/r fix/b true me"
+expect "a declared dependency is listed" "$o" ",12, title=Fix b"
+expect "a deleted head repo reads -"  "$o" "feat/a - feat/c false someone"
 expect "one row per pull request"     "$(printf '%s\n' "$o" | grep -c .)" "3"
 
 o=$(jq -r "$FILES" < "$FX/files.json")

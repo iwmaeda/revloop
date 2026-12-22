@@ -1,5 +1,5 @@
 [
-  {"number": 12, "draft": false, "head": {"ref": "feat/a", "sha": "1111111111111111111111111111111111111111", "repo": {"full_name": "o/r"}}, "base": {"ref": "main"}, "user": {"login": "me"}},
-  {"number": 13, "draft": true, "head": {"ref": "fix/b", "sha": "2222222222222222222222222222222222222222", "repo": {"full_name": "o/r"}}, "base": {"ref": "main"}, "user": {"login": "me"}},
-  {"number": 14, "draft": false, "head": {"ref": "feat/c", "sha": "3333333333333333333333333333333333333333", "repo": null}, "base": {"ref": "feat/a"}, "user": {"login": "someone"}}
+  {"number": 12, "title": "Add a", "body": null, "created_at": "2026-12-01T09:00:00Z", "draft": false, "head": {"ref": "feat/a", "sha": "1111111111111111111111111111111111111111", "repo": {"full_name": "o/r"}}, "base": {"ref": "main"}, "user": {"login": "me"}},
+  {"number": 13, "title": "Fix b", "body": "Depends on #12", "created_at": "2026-12-01T09:00:00Z", "draft": true, "head": {"ref": "fix/b", "sha": "2222222222222222222222222222222222222222", "repo": {"full_name": "o/r"}}, "base": {"ref": "main"}, "user": {"login": "me"}},
+  {"number": 14, "title": "Add c", "body": "", "created_at": "2026-12-01T09:00:00Z", "draft": false, "head": {"ref": "feat/c", "sha": "3333333333333333333333333333333333333333", "repo": null}, "base": {"ref": "feat/a"}, "user": {"login": "someone"}}
 ]

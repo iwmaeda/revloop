@@ -2,8 +2,9 @@
 
 This file is a procedure, followed by a run of a `remote-*` command or skill started with
 `--parallel <n>`, after step 1 of [`remote-loop.md`](remote-loop.md). It picks the open pull requests
-that can be reviewed side by side, gives each a work worktree, starts one child run per worktree,
-and, with `--merge`, merges the ones that converged, one at a time, in this session.
+that can be reviewed side by side, asks which of them to run, gives each a work worktree, starts one
+child run per worktree, and, with `--merge`, merges the ones that converged, one at a time, in this
+session.
 
 **This session runs no loop.** It never commits, pushes, posts a trigger or a reply, or waits on a
 verdict. Each child is a run of its own: the same command, started in its pull request's worktree,
@@ -24,42 +25,23 @@ The flags are the run's, parsed and checked by step 1. `--merge` and `--auto` ac
    - Every worktree under `.revloop/worktrees/` belongs to a run, running or interrupted. Never
      remove one here. Step 3 excludes its branch as `checked-out`; name each in the report.
 
-2. Take stock. Every call here reads; none writes.
+2. Take stock. Every call here reads; none writes. Run the `open-prs` block of
+   [`pr-order.md`](pr-order.md), then the two reads under its Asking heading for each number in
+   `ready=` whose `base=` is the resolved base branch.
 
-   ```bash
-   git fetch
-   gh api graphql -f query='query{viewer{login}}' --jq .data.viewer.login
-   gh repo view --json nameWithOwner -q .nameWithOwner
-   gh api --paginate "repos/{owner}/{repo}/pulls?state=open&per_page=100" \
-     --jq '.[]|"\(.number) draft=\(.draft) repo=\(.head.repo.full_name // "-") base=\(.base.ref) author=\(.user.login) oid=\(.head.sha) ref=\(.head.ref)"'
-   git worktree list --porcelain             # a "branch refs/heads/<ref>" line is checked out
-   ```
+3. Choose. Walk `ready=` in ascending number and take each that no row excludes, until `n` are taken.
+   Print every open pull request with its outcome: the first of these that holds, or taken.
 
-   Then, for each pull request the first rows of step 3 leave in, in ascending number:
+   | Excluded as     | When                                                              |
+   | --------------- | ----------------------------------------------------------------- |
+   | Its `skip=`     | `skip=` is not `-`                                                |
+   | `after #<m>`    | Its `after=` names `<m>`, which has to merge first. A later run's |
+   | `order-unknown` | It reads `after=?`                                                |
+   | `stacked`       | `base=` is not the resolved base branch                           |
+   | `overlaps #<m>` | A file it changes is one a pull request already taken changes     |
+   | `next-run`      | `n` are already taken                                             |
 
-   ```bash
-   gh api "repos/{owner}/{repo}/pulls/<pr>" --jq '"mergeable=\(.mergeable) state=\(.mergeable_state) oid=\(.head.sha) opened=\(.created_at)"'
-   gh api --paginate "repos/{owner}/{repo}/pulls/<pr>/files?per_page=100" --jq '.[]|.filename,(.previous_filename // empty)'
-   git rev-parse --verify --quiet "refs/heads/<ref>"            # a local branch, if any
-   git merge-base --is-ancestor "refs/heads/<ref>" "<oid>"      # 0: it is at or behind the head
-   ```
-
-   A non-zero exit from `gh` is a failed read, never an empty one: abort with `reason=api`.
-   `mergeable` can read `null` while GitHub computes it; read it once more after a few seconds.
-
-3. Choose. Walk the pull requests in ascending number and take each that no row excludes, until `n`
-   are taken. Print every pull request with its outcome.
-
-   | Excluded as      | When                                                                   |
-   | ---------------- | ---------------------------------------------------------------------- |
-   | `fork-head`      | `repo=` is not this repository                                         |
-   | `draft`          | `draft=true`                                                           |
-   | `stacked`        | `base=` is not the resolved base branch                                |
-   | `not-yours`      | `author=` is not the viewer                                            |
-   | `checked-out`    | A worktree has `ref` checked out, this checkout included               |
-   | `local-diverged` | A local `ref` exists, differs from `oid=` and is not an ancestor of it |
-   | `overlaps #<m>`  | A file it changes is one a pull request already taken changes          |
-   | `next-run`       | `n` are already taken                                                  |
+   The ones taken wait on nothing, so step 8 merges them in ascending number.
 
    A pull request that conflicts with its base, `mergeable=false` or `state=dirty`, is taken: its
    child merges the base in and resolves the conflict, as step 5 of [`remote-loop.md`](remote-loop.md)
@@ -73,9 +55,18 @@ The flags are the run's, parsed and checked by step 1. `--merge` and `--auto` ac
 
    If nothing is taken, report and finish.
 
-4. Show the plan and stop for confirmation, unless `--auto`. Print the table, each child's command
-   line in full, and that the children run with `--auto`: they commit, push, reply and resolve a
-   conflict with the base without stopping. This stop is the approval for that.
+4. Show the plan, then ask which to run. Print the table, the children's command line in full, and
+   that the children run with `--auto`: they commit, push, reply and resolve a conflict with the base
+   without stopping.
+
+   - Without `--auto`, ask with checkboxes, as [`pr-order.md`](pr-order.md) says. Offer every pull
+     request step 3 took or excluded as `overlaps` or `next-run`, and say that at most `n` run and
+     that of two sharing a file only the lower number does. The answer is the approval for what the
+     children do.
+   - With `--auto`, ask the same question only when step 3 excluded one as `overlaps` or `next-run`,
+     because which ones run is then a choice. Otherwise go on: the flag is the approval.
+   - After an answer, walk the chosen ones through step 3's `overlaps` and `next-run` rows again, and
+     print what that leaves out before step 5. Never add one that was not chosen.
 
 5. Make each worktree. For each pull request taken, from this checkout:
 
@@ -244,6 +235,7 @@ None of these has run against live data. A run that takes one says so in the rep
 field note under the rules of [`remote-loop.md`](remote-loop.md).
 
 - **The whole procedure.** No run has taken stock, chosen, or started a child.
+- **Step 4's checkboxes, and the walk over an answer.**
 - **The children's permission mode.** A child refused a call ends with no `RUN=` line.
 - **A child's fence fired in the background.** `claude -p` waits for background tasks only up to
   `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS`; a longer wait ends the child with no `RUN=` line.
