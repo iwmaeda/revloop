@@ -129,7 +129,11 @@ for phrase in 'blocked by #12' 'Stacked on #12' 'MERGE AFTER #12'; do
   ROWS=; pr 12 feat/a main; pr 15 feat/d main "body=$phrase"; o=$(survey)
   expect "\"$phrase\" is read"            "$(row "$o" 15)" "after=12:body "
 done
-for phrase in 'Fixes #12' '<!-- Depends on #12 -->' $'<!-- e.g.\nDepends on #12\n-->' '<!-- Depends on #12' 'Depends on o/x#12' 'depends on 12'; do
+for list in '#12, #16, and #17' '#12,#16,#17' '#12 and #16 and #17' '#12 #16 #17' '#12 , #16 AND #17'; do
+  ROWS=; pr 12 feat/a main; pr 15 feat/d main "body=(depends on $list)"; pr 16 feat/e main; pr 17 feat/f develop; o=$(survey)
+  expect "all of \"$list\" are read"      "$(row "$o" 15)" "after=12:body,16:body,17:body "
+done
+for phrase in 'Unblocked by #12' 'Fixes #12' '<!-- Depends on #12 -->' $'<!-- e.g.\nDepends on #12\n-->' '<!-- Depends on #12' 'Depends on o/x#12' 'depends on 12'; do
   ROWS=; pr 12 feat/a main; pr 15 feat/d main "body=$phrase"; o=$(survey)
   expect "\"${phrase//$'\n'/ }\" is not"  "$(row "$o" 15)" "after=- "
 done

@@ -16,7 +16,7 @@ Run the block after step 1's `git fetch`, with `<base>` the resolved base branch
 T='<base>'
 export GIT_NO_REPLACE_OBJECTS=1
 b=$(git branch --show-current)
-J='def deps: (. // "")|ascii_downcase|gsub("(?s)<!--.*?(?:-->|\\z)";"")|gsub("[*_]";"")|[scan("(?:depends on|blocked by|stacked on|merge after):?[ \\t]+(#[0-9]+(?:(?:,|[ \\t]+and)?[ \\t]*#[0-9]+)*)")|.[0]|scan("[0-9]+")]|unique|join(",");.[]|"\(.number) \(.head.sha) \(.base.ref) \(.head.repo.full_name // "-") \(.head.ref) \(.draft) \(.user.login // "-") \(.created_at) ,\(.body|deps), title=\(.title|gsub("[[:cntrl:]]";" ")|gsub("=";"-")|.[0:110])"'
+J='def deps: (. // "")|ascii_downcase|gsub("(?s)<!--.*?(?:-->|\\z)";"")|gsub("[*_]";"")|[scan("\\b(?:depends on|blocked by|stacked on|merge after):?[ \\t]+(#[0-9]+(?:[ \\t]*,?(?:[ \\t]*and)?[ \\t]*#[0-9]+)*)")|.[0]|scan("[0-9]+")]|unique|join(",");.[]|"\(.number) \(.head.sha) \(.base.ref) \(.head.repo.full_name // "-") \(.head.ref) \(.draft) \(.user.login // "-") \(.created_at) ,\(.body|deps), title=\(.title|gsub("[[:cntrl:]]";" ")|gsub("=";"-")|.[0:110])"'
 own() { # own <key> <commit> <base>: the commits it adds over its base
   if c=$(git rev-list "$2" --not "refs/remotes/origin/$3" 2>/dev/null); then
     [ -z "$c" ] || printf '%s\n' "$c" | sed "s/^/C $1 /"
