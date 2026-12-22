@@ -33,11 +33,11 @@ case "${1:-}" in
         [ "$v" = EMPTY ] && exit 0
         printf '%s\n' "$v"; exit 0;;
       view)
-        if printf '%s\n' "$@" | grep -q statusCheckRollup; then
+        if grep -q statusCheckRollup <<< "$*"; then
           [ -f "$F/checks-fail" ] && exit 1
           read_or checks ""; exit 0
         fi
-        if printf '%s\n' "$@" | grep -q 'state,mergedAt'; then
+        if grep -q 'state,mergedAt' <<< "$*"; then
           read_or state "OPEN null"; exit 0
         fi
         exit 0;;
@@ -57,7 +57,7 @@ case "${1:-}" in
       fi
       read_or rows ""; exit 0
     fi
-    if printf '%s\n' "$@" | grep -qF 'pulls?state=open'; then
+    if grep -qF 'pulls?state=open' <<< "$*"; then
       [ -f "$F/pulls-fail" ] && exit 1
       prog=""
       while [ $# -gt 0 ]; do
@@ -65,7 +65,7 @@ case "${1:-}" in
       done
       jq -r "$prog" < "$F/pulls.json"; exit $?
     fi
-    if printf '%s\n' "$@" | grep -q '/merge'; then
+    if grep -q '/merge' <<< "$*"; then
       [ -n "${REVLOOP_PUT_LOG:-}" ] && printf 'PUT %s\n' "$*" >> "$REVLOOP_PUT_LOG"
       read_or merge-resp ""
       exit "$(read_or merge-rc 0)"

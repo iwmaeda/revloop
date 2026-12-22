@@ -9,16 +9,16 @@ extract_accelerated() {
   src="$("$ROOT/tests/extract-fences.sh" "$id")"
   case "$id" in
     wait-verdict)
-      printf '%s\n' "$src" | grep -q 'SECONDS + 480' || { echo "accel: budget pattern missing in $id" >&2; exit 2; }
+      grep -q 'SECONDS + 480' <<< "$src" || { echo "accel: budget pattern missing in $id" >&2; exit 2; }
       src="${src//SECONDS + 480/SECONDS + ${ACCEL_BUDGET:-3}}"
       src="${src//waited=480/waited=accel}"
       ;;
     wait-ci)
-      printf '%s\n' "$src" | grep -q 'seq 1 20' || { echo "accel: loop pattern missing in $id" >&2; exit 2; }
+      grep -q 'seq 1 20' <<< "$src" || { echo "accel: loop pattern missing in $id" >&2; exit 2; }
       src="${src//seq 1 20/seq 1 ${ACCEL_CI_ITERS:-2}}"
       ;;
   esac
-  printf '%s\n' "$src" | grep -q 'sleep 30' && src="${src//sleep 30/sleep 1}"
+  grep -q 'sleep 30' <<< "$src" && src="${src//sleep 30/sleep 1}"
   printf '%s\n' "$src" > "$out"
 }
 
@@ -45,8 +45,10 @@ run_fence_detached() { # run_fence_detached <script> <fixture-dir>
   rm -rf "$d"
 }
 
+# A here-string, never a pipe: `grep -q` exits at the first match, and under
+# pipefail the writer's SIGPIPE would turn that match into a miss.
 expect() { # expect <label> <actual> <expected-substring>
-  if printf '%s' "$2" | grep -qF -- "$3"; then
+  if grep -qF -- "$3" <<< "$2"; then
     PASS=$((PASS + 1)); printf '  ok   %s\n' "$1"
   else
     FAIL=$((FAIL + 1)); printf '  FAIL %s\n       want substring: %s\n       got: %s\n' "$1" "$3" "$2"
@@ -54,7 +56,7 @@ expect() { # expect <label> <actual> <expected-substring>
 }
 
 refute() { # refute <label> <actual> <forbidden-substring>
-  if printf '%s' "$2" | grep -qF -- "$3"; then
+  if grep -qF -- "$3" <<< "$2"; then
     FAIL=$((FAIL + 1)); printf '  FAIL %s\n       forbidden substring present: %s\n       got: %s\n' "$1" "$3" "$2"
   else
     PASS=$((PASS + 1)); printf '  ok   %s\n' "$1"

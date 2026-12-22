@@ -160,7 +160,7 @@ expect "a reordered table drifts"   "$(drifted "$(gen none | tac)")"  DRIFT
 
 # A superset contains the expectation without being equal to it.
 exact() { [ "$1" = "$2" ] && echo SAME || echo DIFF; }
-subst() { printf '%s' "$1" | grep -qF -- "$2" && echo SAME || echo DIFF; }
+subst() { grep -qF -- "$2" <<< "$1" && echo SAME || echo DIFF; }
 expect "a superset is not the same set" "$(exact 'basic standard' 'standard')" DIFF
 expect "though it does contain it"      "$(subst 'basic standard' 'standard')" SAME
 
