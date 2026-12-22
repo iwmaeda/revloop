@@ -163,10 +163,25 @@ fences, which resolve the pull request from the current branch, never read anoth
 - A run started inside a linked worktree stays there. Such a run is already isolated, and nesting a
   worktree in it would leave the ledger in a git directory the removal deletes.
 
+## Choosing a pull request
+
+A `remote-*` run orders the open pull requests before it starts, and takes the one that must merge
+first when there is exactly one.
+
+- Only dependencies order them: a target branch, contained commits, or a declaration in the body.
+  A guess from age, size or CI could spend review rounds, or a merge, on the wrong branch.
+- `--auto` does not suppress the question: no flag has said which pull request to work on.
+- Work in the checkout outranks the order, because starting a run on a branch is a choice. The run
+  never moves off it unasked.
+- A base branch at the head of a pull request, as in a release from `develop` to `main`, is no stack
+  parent: everything that targets it would otherwise wait on the release.
+- A commit git cannot read makes the order unknown, never empty.
+- A body can only place its own pull request later. It cannot move another one.
+
 ## Parallel runs
 
-`--parallel <n>` splits a run in two roles. The session that started it chooses the pull requests,
-makes their worktrees, merges and removes; it runs no loop. Each pull request's loop is a child run
+`--parallel <n>` splits a run in two roles. The session that started it asks which pull requests
+to run, makes their worktrees, merges and removes; it runs no loop. Each pull request's loop is a child run
 of the same command, started with `claude -p` in that pull request's worktree.
 
 - A child is a run of its own, not a session the parent hands steps to, so the one-runner rule holds

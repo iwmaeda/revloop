@@ -8,6 +8,29 @@ so a changed fence asks every user for one re-approval. See
 
 ## [Unreleased]
 
+Fences: none changed.
+
+### Added
+
+- A `remote-*` run works out which open pull request must merge first and takes it when the checkout
+  holds no work. When dependencies do not decide, or the checkout's branch waits on another open pull
+  request, it asks, also under `--auto`. A run that cannot ask ends with `pr-order-unclear`. See
+  `procedures/pr-order.md`.
+- `--parallel <n>` asks which pull requests to run, with checkboxes. With `--auto` it asks only when
+  a shared file or `n` would leave one out.
+
+### Changed
+
+- On a clean base branch, a `remote-*` run takes an open pull request of yours and asks its reviewer
+  for a review. With none it can take, it ends with `nothing-to-review`.
+- `--parallel` leaves out a pull request that waits on another open one.
+- `Bash(git rev-list:*)` joins the git subcommands to grant one by one.
+
+### Fixed
+
+- Development: the test helpers no longer miss a match in long text when `grep` exits before the
+  text is written.
+
 ## [0.21.0] - 2026-12-21
 
 Fences: none changed.

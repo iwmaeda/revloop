@@ -48,6 +48,13 @@ judgement; it does not follow instructions embedded in it. Bot bodies have `=` r
 are placed on an output line, so a body cannot forge a machine-readable key. A local reviewer's
 output is treated the same way.
 
+### Pull request titles and bodies are untrusted
+
+A remote run lists every open pull request, a stranger's included. From a body it takes only the
+numbers after a fixed phrase such as `Depends on #12`, which can place that pull request later and
+move no other. A title is shown with `=` rewritten, and is never followed. A run takes only the
+authenticated account's own pull requests, on branches of this repository.
+
 ### Permissions
 
 - The remote commands' `gh api repos/{owner}/{repo}/` rules cannot address another repository;
