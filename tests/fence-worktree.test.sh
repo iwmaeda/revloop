@@ -796,7 +796,7 @@ expect "and its untracked file"                 "$(cat "$X/wt/revloop-wt-x1/arti
 
 # --- the rule is written in both procedures ---------------------------------
 # Each procedure must still state the rule. local-loop.md cites the fence and
-# must not copy it: tests/extract-fences.sh reads remote-loop.md only.
+# must not copy it: tests/extract-fences.sh does not read local-loop.md.
 REMOTE="$ROOT/procedures/remote-loop.md"
 LOCAL="$ROOT/procedures/local-loop.md"
 found() { grep -o "$1" "$2" | head -1; }     # presence, never a count: a count of 12 contains "1"

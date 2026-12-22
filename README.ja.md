@@ -34,18 +34,20 @@ AI によるレビューと修正のループを、レビューが収束する�
 /revloop:local-custom-loop --config ./my-reviewer.json
 ```
 
-| フラグ             | 対象コマンド    | 既定               | 内容                                                                   |
-| ------------------ | --------------- | ------------------ | ---------------------------------------------------------------------- |
-| `--rigor <level>`  | すべて          | `standard`         | どこまで厳密に修正するか（後述）                                       |
-| `--max-rounds <n>` | すべて          | `--rigor` で決まる | 収束しない場合の打ち切り                                               |
-| `--auto`           | すべて          | off                | 停止点で止まらずに進める（ローカルのレビュアー確認と PR の選択を除く） |
-| `--no-worktree`    | すべて          | off                | 作業用 worktree を作らず、チェックアウトで実行する                     |
-| `--merge`          | `remote-*`      | off                | 収束後、CI の green を待ってマージする                                 |
-| `--timeout <dur>`  | `remote-*`      | `30m`              | トリガー 1 つあたりの待機上限                                          |
-| `--parallel <n>`   | `remote-*`      | off                | 選んだ open PR を最大 n 件まで並行してループにかける                   |
-| `--model <name>`   | `local-*`       | `sonnet`           | `{reviewModel}` を含む subprocess レビューのモデル                     |
-| `--no-publish`     | `local-*`       | off                | コミットで終了し、push も PR も行わない                                |
-| `--config <path>`  | `*-custom-loop` | 必須               | 実行するレビュアー定義ファイル                                         |
+| フラグ             | 対象コマンド    | 既定               | 内容                                                                    |
+| ------------------ | --------------- | ------------------ | ----------------------------------------------------------------------- |
+| `--rigor <level>`  | すべて          | `standard`         | どこまで厳密に修正するか（後述）                                        |
+| `--max-rounds <n>` | すべて          | `--rigor` で決まる | 収束しない場合の打ち切り                                                |
+| `--auto`           | すべて          | off                | 停止点で止まらずに進める（ローカルのレビュアー確認と PR の選択を除く）  |
+| `--no-worktree`    | すべて          | off                | 作業用 worktree を作らず、チェックアウトで実行する                      |
+| `--merge`          | `remote-*`      | off                | 収束後、CI の green を待ってマージする                                  |
+| `--timeout <dur>`  | `remote-*`      | `30m`              | トリガー 1 つあたりの待機上限                                           |
+| `--parallel <n>`   | `remote-*`      | off                | 選んだ open PR を最大 n 件まで並行してループにかける                    |
+| `--pr <list>`      | `remote-*`      | off                | 指定した PR（例: `12,15`）を順にループにかける                          |
+| `--autopilot`      | `remote-*`      | off                | 自分の open PR を順にレビューし、マージとブランチ削除まで全自動で進める |
+| `--model <name>`   | `local-*`       | `sonnet`           | `{reviewModel}` を含む subprocess レビューのモデル                      |
+| `--no-publish`     | `local-*`       | off                | コミットで終了し、push も PR も行わない                                 |
+| `--config <path>`  | `*-custom-loop` | 必須               | 実行するレビュアー定義ファイル                                          |
 
 ## 動作の流れ
 

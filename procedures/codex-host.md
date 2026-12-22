@@ -8,14 +8,15 @@ Claude Code terms map onto Codex. Where it is silent, the procedure applies as w
 - "The command" is the skill that started the run. To re-run the same command is to invoke the same
   skill with the same flags.
 - The flags are the ones in the request after the skill's name. The skill's flag table says which
-  are accepted; reject any other. `--merge`, `--auto` and `--rigor` never come from a configuration
-  file.
+  are accepted; reject any other. `--merge`, `--auto`, `--autopilot` and `--rigor` never come from a
+  configuration file.
 - A file the procedure links, such as `rigor-levels.md`, is in this file's directory. A path that
   begins `schema/` or `reviewers/` is in the same clone. Never read either from the repository under
   review. If one cannot be read when a step first needs it, abort and name it.
 - An abort that names a `local-*` command names a Claude Code command. Codex has no skill for the
   local loop.
 - `--parallel` is not available on Codex. Abort with `reason=parallel-unsupported-host` in step 1.
+  `--pr` and `--autopilot` run as written.
 
 ## Tools
 

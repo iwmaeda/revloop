@@ -9,6 +9,10 @@
 #   rows        post-jq rows, used when jq is not available.
 #   pulls.json  raw REST list of open pull requests. Needs a real jq.
 #   pulls-fail  if present, the list of open pull requests exits non-zero.
+#   closed.json raw REST list of closed pull requests. Needs a real jq.
+#   closed-fail if present, the list of closed pull requests exits non-zero.
+#   patch-fail  if present, a PATCH of a pull request exits non-zero. Without
+#               it the PATCH writes `base` into pulls.json, so give it a copy.
 #   graphql-fail  if present, every graphql call exits non-zero.
 #   checks      statusCheckRollup rows ("<status> <conclusion> <name...>").
 #   checks-fail if present, `pr view --json statusCheckRollup` exits non-zero.
@@ -64,6 +68,30 @@ case "${1:-}" in
         case "$1" in --jq) prog="$2"; shift 2;; *) shift;; esac
       done
       jq -r "$prog" < "$F/pulls.json"; exit $?
+    fi
+    if grep -qF 'pulls?state=closed' <<< "$*"; then
+      [ -f "$F/closed-fail" ] && exit 1
+      prog=""
+      while [ $# -gt 0 ]; do
+        case "$1" in --jq) prog="$2"; shift 2;; *) shift;; esac
+      done
+      jq -r "$prog" < "$F/closed.json"; exit $?
+    fi
+    if grep -qF -- '-X PATCH' <<< "$*"; then
+      [ -n "${REVLOOP_PUT_LOG:-}" ] && printf 'PATCH %s\n' "$*" >> "$REVLOOP_PUT_LOG"
+      [ -f "$F/patch-fail" ] && exit 1
+      n="" base="" prog=.
+      while [ $# -gt 0 ]; do
+        case "$1" in
+          */pulls/*) n=${1##*/}; shift;;
+          base=*) base=${1#base=}; shift;;
+          --jq) prog="$2"; shift 2;;
+          *) shift;;
+        esac
+      done
+      o=$(jq --argjson n "$n" --arg b "$base" 'map(if .number == $n then .base.ref = $b else . end)' < "$F/pulls.json") || exit 1
+      printf '%s\n' "$o" > "$F/pulls.json"
+      jq -r --argjson n "$n" '.[]|select(.number == $n)' < "$F/pulls.json" | jq -r "$prog"; exit $?
     fi
     if grep -q '/merge' <<< "$*"; then
       [ -n "${REVLOOP_PUT_LOG:-}" ] && printf 'PUT %s\n' "$*" >> "$REVLOOP_PUT_LOG"

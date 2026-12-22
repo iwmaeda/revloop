@@ -70,11 +70,15 @@ for f in "${CMDS[@]}"; do
       refute "$name offers no --merge"   "$(hasflag "$body" '--merge')"   YES
       refute "$name offers no --timeout" "$(hasflag "$body" '--timeout')" YES
       refute "$name offers no --parallel" "$(hasflag "$body" '--parallel')" YES
+      refute "$name offers no --pr"      "$(hasflag "$body" '--pr')"      YES
+      refute "$name offers no --autopilot" "$(hasflag "$body" '--autopilot')" YES
       ;;
     remote-*)
       refute "$name offers no --model"      "$(hasflag "$body" '--model')"      YES
       refute "$name offers no --no-publish" "$(hasflag "$body" '--no-publish')" YES
       expect "$name offers --parallel"      "$(hasflag "$body" '--parallel')"   YES
+      expect "$name offers --pr"            "$(hasflag "$body" '--pr')"         YES
+      expect "$name offers --autopilot"     "$(hasflag "$body" '--autopilot')"  YES
       ;;
     *)
       FAIL=$((FAIL + 1)); printf '  FAIL %s is neither remote-* nor local-*\n' "$name"

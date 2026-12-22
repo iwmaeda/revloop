@@ -18,7 +18,8 @@ sweep unless the brief says so in those words, and when its task is done it repo
 
 **A run with `--parallel <n>` takes no step after step 1 itself.** [`parallel.md`](parallel.md)
 starts each pull request's loop as a run of its own, the same command in that pull request's
-worktree, and that run's session is its one runner.
+worktree, and that run's session is its one runner. A run with `--pr` or `--autopilot` stays in this
+session: [`queue.md`](queue.md) runs steps 2 to 12 on one pull request after another.
 
 The flags this procedure acts on:
 
@@ -31,6 +32,11 @@ The flags this procedure acts on:
 | `--timeout <dur>`  | Cumulative wait cap for one trigger; a round fires at most two   |
 | `--no-worktree`    | Run in the invoking checkout instead of a work worktree          |
 | `--parallel <n>`   | Run the loop on up to n open pull requests at once               |
+| `--pr <list>`      | Run the loop on these pull requests, in turn                     |
+| `--autopilot`      | Review, merge and delete the branch of each, in turn, unattended |
+
+`--autopilot` sets `--merge`, `--auto` and, when no `--rigor` was typed, `--rigor thorough`. Every
+rule here on those flags applies to it.
 
 The stop points are the commit-split proposal, a base-conflict resolution and just before merging;
 `--auto` suppresses all three. On a `--merge` run that accepted anything, a level with an acceptable
@@ -42,9 +48,9 @@ suppress it, and [`pr-order.md`](pr-order.md) says when it is asked.
 `--auto` controls these procedure confirmations only. It does not grant host permissions or bypass
 the host's sandbox, approval policy, or other stops explicitly required by this procedure.
 
-`--merge`, `--auto`, `--rigor`, `--no-worktree`, `--parallel` and the choice of reviewer have no
-configuration key: never read one from a configuration file. `--max-rounds` and `--timeout` may
-come from it.
+`--merge`, `--auto`, `--autopilot`, `--rigor`, `--pr`, `--no-worktree`, `--parallel` and the choice
+of reviewer have no configuration key: never read one from a configuration file. `--max-rounds` and
+`--timeout` may come from it.
 
 Read [`rigor-levels.md`](rigor-levels.md) before step 1; it specifies `--rigor <level>`. The default
 level is `standard`. An accepted finding is still fetched, classified, replied to, and listed in the
@@ -119,8 +125,8 @@ report with its reason.
    .revloop.json is untracked: git shows it and step 4 leaves it unstaged. Move it to .revloop/config.txt to keep it out of git.
    ```
 
-   All three names carry the same schema, keys and limits: `--merge`, `--auto`, `--rigor`,
-   `--config`, `--model` and `--no-publish` stay flags.
+   All three names carry the same schema, keys and limits: `--merge`, `--auto`, `--autopilot`,
+   `--rigor`, `--config`, `--model` and `--no-publish` stay flags.
 
    ```bash
    git branch --show-current
@@ -158,21 +164,24 @@ report with its reason.
    Print nothing about the round, the reviewer or a waiting answer: **never classify a bot body in
    this step.**
 
-   **Which pull request.** Without `--parallel`, follow [`pr-order.md`](pr-order.md) before printing
-   the table. It ends with this checkout, or with a pull request taken in its place: the chosen pull
-   request below, with its number, `ref=` and `oid=`. Before it asks, apply every judgement below
-   that aborts: a run that ends anyway asks nothing. For a chosen pull request, run the `pulls/<n>`
-   read above for its number, and print the local-state line for its branch after step 2, from where
-   the run works. This checkout's branch, its upstream included, is then none of the run's.
+   **Which pull request.** Without `--parallel`, `--pr` or `--autopilot`, follow
+   [`pr-order.md`](pr-order.md) before printing the table. It ends with this checkout, or with a pull
+   request taken in its place: the chosen pull request below, with its number, `ref=` and `oid=`.
+   Before it asks, apply every judgement below that aborts: a run that ends anyway asks nothing. For a
+   chosen pull request, run the `pulls/<n>` read above for its number, and print the local-state line
+   for its branch after step 2, from where the run works. This checkout's branch, its upstream
+   included, is then none of the run's.
 
    Print a resolved-configuration table with a `source` column whose value is one of `flag` /
    `config` / `detected` / `rigor` / `builtin` / `answer`, covering at least: reviewer, pull request,
    base branch, verify commands, setup commands, branch prefixes, commit style, max rounds, timeout,
    merge, rigor, severity source, worktree, parallel.
 
-   - The `rigor` and `severity source` rows may only read `flag` or `builtin`.
+   - The `rigor` and `severity source` rows may only read `flag` or `builtin`. A level `--autopilot`
+     set reads `flag`.
    - The `pull request` row reads `this checkout` or `#<n> <ref>`, and only it can read `answer`. It
-     reads `detected` when nothing was asked. Under `--parallel` it reads `several` (`detected`).
+     reads `detected` when nothing was asked. Under `--parallel` it reads `several` (`detected`),
+     under `--pr` the numbers (`flag`), and under `--autopilot` alone `every one of yours` (`flag`).
    - Give the reviewer row as `<name> (<status>)`, and as `<name> (<status>, <expectedLatency>)`
      only when the definition carries that key.
    - A row says `detected` only if a probe call detected it. Commit style and both languages come
@@ -184,8 +193,8 @@ report with its reason.
      these commands in a new work worktree, before any verify there.
    - The `worktree` row reads the path step 2 creates, `.revloop/worktrees/revloop-wt-<slug>`
      (`builtin`), `in place (--no-worktree)` (`flag`) or `in place (linked worktree)` (`detected`).
-     For a chosen pull request the slug is `pr-<n>`, and so it is under `--parallel`, one per pull
-     request.
+     For a chosen pull request the slug is `pr-<n>`, and so it is under `--parallel`, `--pr` and
+     `--autopilot`, one per pull request.
    - The `parallel` row reads `<n>` (`flag`) or `off` (`builtin`).
    - Only the `max rounds` row can read `rigor`, and it does when neither the flag nor
      `defaults.maxRounds` answered. Then, and only then, print one line under the table naming the
@@ -253,6 +262,11 @@ report with its reason.
      5; with `reason=parallel-needs-worktree` when `--no-worktree` is present or this checkout is a
      linked worktree; and with `reason=no-claude-cli` when `claude --version` fails. Otherwise,
      after the table, follow [`parallel.md`](parallel.md). This session runs none of steps 2 to 12.
+   - With `--pr` or `--autopilot`, abort with `reason=queue-with-parallel` when `--parallel` is
+     present; with `reason=bad-pr-list` unless `<list>` is whole numbers separated by single commas,
+     where a repeated number counts once; and with `reason=queue-needs-main-worktree` when this
+     checkout is a linked worktree. Otherwise, after the table, follow [`queue.md`](queue.md), which
+     runs steps 2 to 12 for each pull request.
 
 2. Cut the topic branch, then move the run into a work worktree (**never commit on the base
    branch**). Name a new branch from the prefixes in the resolved configuration.
@@ -399,7 +413,8 @@ report with its reason.
    written. When you skip, say in the report that the verify did not run and why.
 
    Every arrival after the first runs this step in full. **A pass entered from step 11 never
-   skips**, however clean the tree is, and neither does a pass that step 7 sends back here.
+   skips**, however clean the tree is, and neither does a pass that step 7 sends back here, and
+   neither does the first arrival on a head [`queue.md`](queue.md) had GitHub update.
 
    Otherwise run the verify commands from the resolved table, closest-to-the-change first, exactly
    as CI invokes them, and fix anything red before pushing. Then run the whitespace check as
@@ -1685,6 +1700,9 @@ report with its reason.
       RUN=abort reason=max-rounds pr=106 head=<oid> rounds=5
       ```
 
+      Under [`queue.md`](queue.md) the line closes that pull request's report, and the run's output
+      ends with the line that page gives.
+
     With `--merge` and at least one accepted finding, stop for confirmation before the CI wait and
     list every accepted finding with its rung and where that rung came from. `--auto` never
     suppresses this stop: step 1 has already refused that combination.
@@ -1779,6 +1797,9 @@ report with its reason.
     - `MERGE=failed`: the PUT was fired and the fence could not confirm it took: `MERGED null`,
       any other state, or a status read that itself failed. Quote the response body in the report
       and read the pull request before acting. **Never re-fire the PUT on this signal alone.**
+
+    Under `--autopilot`, after `MERGE=ok` and before anything below, run the `delete-branch` fence of
+    [`queue.md`](queue.md) here.
 
     Only after `MERGE=ok`, in place in the main worktree, and only when `git status --porcelain -uall`
     prints nothing (step 4 leaves the user's own edits in place, and one can block the checkout):
@@ -1972,6 +1993,8 @@ resolution, a review in its trigger's own second, and the one-runner rule.
 - The main worktree's `.revloop/`, read and written from a linked worktree.
 - The `RUN=` line, read by another session.
 - Step 1's `--parallel` judgments, and everything [`parallel.md`](parallel.md) lists as its own.
+- Step 1's `--pr` and `--autopilot` judgments, and everything [`queue.md`](queue.md) lists as its
+  own.
 - Step 1's choice of a pull request, step 2 on a chosen one with `head-mismatch`, and everything
   [`pr-order.md`](pr-order.md) lists as its own.
 - Step 12's sweep, from a loop: a path recorded, retired and re-used; loops in separate checkouts

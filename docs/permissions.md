@@ -56,11 +56,13 @@ A plugin cannot grant itself permissions, so this is a copy-and-paste list.
 procedures never force-push and they abort on a fork unless `--no-publish`, but the permission system does not enforce
 either.
 
-The one `--force` a procedure runs is `git worktree remove --force`, in the `worktree-teardown`
-fence. It removes only worktrees that the run recorded in `revloop/worktrees.txt` under the
-checkout's git directory and whose directory name begins with `revloop-wt-`. Any other worktree of
-that name is reported as `WORKTREE=other` and left alone. A work worktree is in no ledger: step 12
-removes it without `--force`, after stashing what is left over.
+The `delete-branch` fence pushes a deletion with `--force-with-lease`, pinned to the merged commit:
+it is refused when the branch has moved. The one plain `--force` a procedure runs is `git worktree
+remove --force`, in the `worktree-teardown` fence. It removes only worktrees that the run recorded
+in `revloop/worktrees.txt` under the checkout's git directory and whose directory name begins with
+`revloop-wt-`. Any other worktree of that name is reported as `WORKTREE=other` and left alone. A
+work worktree is in no ledger: step 12 removes it without `--force`, after stashing what is left
+over.
 
 To grant subcommands individually instead, use `Bash(git status:*)`, `Bash(git diff:*)`,
 `Bash(git log:*)`, `Bash(git add:*)`, `Bash(git commit:*)`, `Bash(git checkout:*)`,
@@ -68,7 +70,7 @@ To grant subcommands individually instead, use `Bash(git status:*)`, `Bash(git d
 `Bash(git merge-base:*)`, `Bash(git fetch:*)`, `Bash(git switch:*)`, `Bash(git ls-files:*)`,
 `Bash(git pull:*)`, `Bash(git worktree:*)`, `Bash(git stash:*)`, `Bash(git restore:*)`,
 `Bash(git rm:*)`, `Bash(git cat-file:*)`, `Bash(git write-tree:*)`, `Bash(git diff-tree:*)`,
-`Bash(git rev-list:*)` and `Bash(git check-ignore:*)`.
+`Bash(git rev-list:*)`, `Bash(git ls-remote:*)` and `Bash(git check-ignore:*)`.
 
 ## What is not pre-approved
 
@@ -110,8 +112,12 @@ inherits none of your session's grants and cannot answer a prompt, so a call aut
 that child's run. Where auto mode is not available, grant the rules above and every fence in your
 settings before using `--parallel`.
 
-There are four fences: `wait-verdict`, `worktree-teardown`, `wait-ci` and `merge`. Editing one costs
-every user a re-approval; the protocol is in
+`--autopilot` merges and deletes branches with no stop of its own. Your host's permission system still
+applies: where it refuses a merge or a deletion, the run stops and leaves it to you. To run it
+unattended, allow the fences and the block of each work worktree first.
+
+There are five fences: `wait-verdict`, `worktree-teardown`, `wait-ci`, `merge` and, under
+`--autopilot` only, `delete-branch`. Editing one costs every user a re-approval; the protocol is in
 [`CONTRIBUTING.md`](../CONTRIBUTING.md#editing-or-adding-a-shell-fence). A prompt for a fence you
 already allowed is a bug: report it with the prompt text and the rule you granted.
 

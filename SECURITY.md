@@ -19,9 +19,9 @@ you are working in, including one you just cloned. All are read under the same r
   reads `$REVLOOP_PROCEDURE`, its own relative path, or `~/.revloop`, and otherwise aborts the same
   way. Neither searches the working tree.
 - No configuration value reaches a shell fence or a jq program.
-- `--merge`, `--auto`, `--rigor` and `--config` are flags only. A repository cannot turn on merging,
-  remove a confirmation, lower the review bar, or choose the reviewer. `--model` is a flag only
-  because a model name from a repository file would be interpolated into a command line, and
+- `--merge`, `--auto`, `--autopilot`, `--rigor` and `--config` are flags only. A repository cannot
+  turn on merging, remove a confirmation, lower the review bar, or choose the reviewer. `--model` is a
+  flag only because a model name from a repository file would be interpolated into a command line, and
   `--no-publish` because nobody has asked for a key.
 - Verify commands and a subprocess reviewer's `command` are never pre-approved. Step 1 prints them
   before anything runs, and they are kept out of `allowed-tools`, so your permission system prompts
@@ -72,3 +72,8 @@ authenticated account's own pull requests, on branches of this repository.
 `--merge` merges only when a CI check run inside the merge step reports every check `COMPLETED` and
 `SUCCESS`. The merge pins the sha it checked, so a race returns 409, and the result is read back
 before it is reported. `--merge` refuses to run when no verify command is configured or detected.
+
+`--autopilot` merges every open pull request of the authenticated account that a run could take, with
+no confirmation, and then deletes its branch from origin. It leaves out drafts, forks and other
+accounts' pull requests. It refuses a rigor level that can leave a finding accepted, and it deletes a
+branch only at the commit that was merged.

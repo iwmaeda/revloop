@@ -8,7 +8,8 @@ so a changed fence asks every user for one re-approval. See
 
 ## [Unreleased]
 
-Fences: none changed.
+Fences: `delete-branch` was added, which asks for one first approval under `--autopilot`. The other
+four did not change.
 
 ### Added
 
@@ -16,6 +17,11 @@ Fences: none changed.
   holds no work. When dependencies do not decide, or the checkout's branch waits on another open pull
   request, it asks, also under `--auto`. A run that cannot ask ends with `pr-order-unclear`. See
   `procedures/pr-order.md`.
+- `--pr <list>` on the `remote-*` commands runs the loop on the listed pull requests, one after
+  another. One that must merge first comes first. See `procedures/queue.md`.
+- `--autopilot` on the `remote-*` commands takes every open pull request of yours in merge order:
+  it reviews each at `--rigor thorough`, merges it and deletes its remote branch, without stopping. A
+  failure holds back only the pull requests that wait on the failed one.
 - `--parallel <n>` asks which pull requests to run, with checkboxes. With `--auto` it asks only when
   a shared file or `n` would leave one out.
 
@@ -24,7 +30,7 @@ Fences: none changed.
 - On a clean base branch, a `remote-*` run takes an open pull request of yours and asks its reviewer
   for a review. With none it can take, it ends with `nothing-to-review`.
 - `--parallel` leaves out a pull request that waits on another open one.
-- `Bash(git rev-list:*)` joins the git subcommands to grant one by one.
+- `Bash(git rev-list:*)` and `Bash(git ls-remote:*)` join the git subcommands to grant one by one.
 
 ### Fixed
 

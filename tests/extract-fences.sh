@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
-# Extract a named shell fence from the canonical procedure, so the tests run the
-# procedure's own text and hold no copy of it.
+# Extract a named shell fence from the procedures that hold one, so the tests run
+# the procedures' own text and hold no copy of it. Without a path, both
+# remote-loop.md and queue.md are read; a fence's id is unique across them.
 #
 # Usage: tests/extract-fences.sh <fence-id> [procedure-path]
 #        tests/extract-fences.sh --list [procedure-path]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SRC="${2:-$ROOT/procedures/remote-loop.md}"
+SRC=("$ROOT/procedures/remote-loop.md" "$ROOT/procedures/queue.md")
+[ -z "${2:-}" ] || SRC=("$2")
 
 if [ "${1:-}" = "--list" ]; then
-  SRC="${2:-$ROOT/procedures/remote-loop.md}"
-  grep -o 'revloop:fence id=[A-Za-z0-9_-]*' "$SRC" | sed 's/.*id=//'
+  grep -oh 'revloop:fence id=[A-Za-z0-9_-]*' "${SRC[@]}" | sed 's/.*id=//'
   exit 0
 fi
 
@@ -36,4 +37,4 @@ awk -v id="$ID" '
     print substr($0, indent + 1)
   }
   END { if (!opened) { print "extract-fences: fence not found: " id > "/dev/stderr"; exit 1 } }
-' "$SRC"
+' "${SRC[@]}"

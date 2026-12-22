@@ -189,6 +189,7 @@ reject "a configured merge method"       '{"version":1,"project":{"pr":{"mergeMe
 # may grant.
 reject "merge defaulted from config" '{"version":1,"defaults":{"merge":true}}'
 reject "auto defaulted from config"  '{"version":1,"defaults":{"auto":true}}'
+reject "autopilot defaulted from config" '{"version":1,"defaults":{"autopilot":true}}'
 
 # The rigor level has no key on either surface. acceptAt is its former name.
 reject "rigor defaulted from config"      '{"version":1,"defaults":{"rigor":"minimal"}}'

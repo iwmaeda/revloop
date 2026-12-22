@@ -123,11 +123,12 @@ A round that re-posts its trigger waits about twice `timeout`, each attempt roun
 
 ## What is deliberately not configurable
 
-`--merge`, `--auto`, `--rigor`, `--config`, `--no-worktree` and `--parallel` are flags only. This
-file comes from the repository you are working in, including one you just cloned, so it cannot turn
-on merging, remove a confirmation, lower the review bar or choose the reviewer. `--model` has no key
-because its value is interpolated into a command line, and `--no-publish` has none because a key that
-only turns publishing off grants nothing and nobody has asked for one. The reviewer is chosen by the command you type.
+`--merge`, `--auto`, `--autopilot`, `--rigor`, `--config`, `--no-worktree`, `--parallel` and `--pr`
+are flags only. This file comes from the repository you are working in, including one you just
+cloned, so it cannot turn on merging, remove a confirmation, lower the review bar or choose the
+reviewer. `--model` has no key because its value is interpolated into a command line, and
+`--no-publish` has none because a key that only turns publishing off grants nothing and nobody has
+asked for one. The reviewer is chosen by the command you type.
 
 Also fixed in the `remote-*` commands: the merge method (a merge commit), the CI check before a
 merge, which endpoints the wait reads, the interim-comment patterns inside the wait fence, the round
@@ -188,7 +189,8 @@ One pull request waits on another when:
   worktree, a local branch that has diverged, and a pull request from the base branch itself.
 - `--auto` does not suppress the question. Where nobody can answer, as in `claude -p`, the run ends
   with `pr-order-unclear` and prints the order.
-- To fix the choice yourself, switch to the branch and run the command there.
+- To fix the choice yourself, name it with `--pr <n>`, or switch to the branch and run the command
+  there.
 - Pull requests that do not wait on each other are independent, whatever their age or CI state, so
   the run asks which comes first.
 - Taking a pull request leaves the checkout's branch and changes alone. With `--no-worktree` the
@@ -197,6 +199,47 @@ One pull request waits on another when:
 The `local-*` commands do not choose: they work on the checkout.
 
 ## Running several pull requests
+
+| Flags                    | Takes                                | Merges         | Stops to confirm | Remote branch |
+| ------------------------ | ------------------------------------ | -------------- | ---------------- | ------------- |
+| `--pr 12,15`             | Those, one after another             | With `--merge` | Unless `--auto`  | Stays         |
+| `--autopilot`            | All of yours, one after another      | Yes            | No               | Deleted       |
+| `--autopilot --pr 12,15` | Those, one after another             | Yes            | No               | Deleted       |
+| `--parallel <n>`         | Up to `n` you pick, at the same time | With `--merge` | Unless `--auto`  | Stays         |
+
+`--parallel` cannot be combined with `--pr` or `--autopilot`.
+
+### One after another
+
+`--pr <list>` and `--autopilot` run the whole loop on one pull request, then on the next, in the
+session you started. Both also run on Codex. The specification is
+[`procedures/queue.md`](../procedures/queue.md).
+
+```console
+/revloop:remote-codex-loop --pr 12,15
+/revloop:remote-codex-loop --autopilot
+```
+
+- One that must merge first comes first, by the rules of
+  [Which pull request a run takes](#which-pull-request-a-run-takes). Otherwise the order is the one
+  you typed, or the oldest first. The run prints the order and asks nothing about it.
+- The set is fixed at the start. It leaves out what a single run could not take, such as a draft or
+  another account's pull request, and says why. `--autopilot` alone also leaves out one that targets
+  neither the base branch nor another in the set.
+- `--autopilot` is `--merge --auto --rigor thorough` for each. `--rigor exhaustive` is accepted too;
+  `minimal` and `standard` abort (`unreviewed-accept-merge`).
+- A run that merges has GitHub merge the target into each branch that is behind, before its review.
+  This changes the head, so a pull request reviewed earlier is reviewed again.
+- When one merges, a pull request stacked on it is pointed at the base branch.
+- `--autopilot` deletes a branch only when origin still has it at the merged commit. It never deletes
+  the default branch or one another open pull request uses. Without `--autopilot` a merged branch
+  stays, unless the repository's own setting deletes it.
+- When one fails, the run goes on with those that do not wait on it. It stops on a cause the next one
+  would meet too, such as the reviewer's quota. Run the same command again to take up what is left.
+- A checkout on the branch of a pull request in the set is switched to the base branch when it is
+  clean and pushed, and switched back at the end unless that one merged.
+
+### At the same time
 
 `--parallel <n>` on a `remote-*` command reviews up to `n` open pull requests at once, `n` from 2
 to 5. It needs the `claude` CLI and is not available on Codex. The specification is

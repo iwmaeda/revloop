@@ -35,6 +35,11 @@ Parse them against this table and reject any flag that is not in it.
 | `--timeout <dur>`  | `30m`      | Cap on waiting for one trigger's verdict                           |
 | `--no-worktree`    | off        | Run in this checkout instead of a work worktree                    |
 | `--parallel <n>`   | off        | Run the loop on up to n (2 to 5) open pull requests at once        |
+| `--pr <list>`      | off        | Run the loop on these pull requests in turn, for example `12,15`   |
+| `--autopilot`      | off        | Review, merge and delete the branch of each open PR, unattended    |
+
+`--autopilot` sets `--merge`, `--auto` and, unless `--rigor` is typed, `--rigor thorough`. With `--pr`
+it takes only the pull requests listed. See `procedures/queue.md`.
 
 `--max-rounds` and `--timeout` may also come from `.revloop.json`, as `defaults.maxRounds` and
 `defaults.timeout`. The other flags have no configuration key. The `--max-rounds` default shown is
