@@ -43,6 +43,8 @@ comments. The local commands post no comments and never merge.
 | `--merge`          | `remote-*`      | off          | After convergence, wait for green CI and merge                                               |
 | `--timeout <dur>`  | `remote-*`      | `30m`        | Cap on waiting for one trigger's verdict                                                     |
 | `--parallel <n>`   | `remote-*`      | off          | Run the loop on up to n open pull requests you pick, at once                                 |
+| `--pr <list>`      | `remote-*`      | off          | Run the loop on these pull requests in turn, e.g. `12,15`                                    |
+| `--autopilot`      | `remote-*`      | off          | Review, merge and delete the branch of each open pull request of yours, unattended           |
 | `--model <name>`   | `local-*`       | `sonnet`     | The model a subprocess review with `{reviewModel}` runs on                                   |
 | `--no-publish`     | `local-*`       | off          | End at the commit: no push, no pull request                                                  |
 | `--config <path>`  | `*-custom-loop` | required     | The reviewer definition this run drives                                                      |

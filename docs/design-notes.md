@@ -178,6 +178,22 @@ first when there is exactly one.
 - A commit git cannot read makes the order unknown, never empty.
 - A body can only place its own pull request later. It cannot move another one.
 
+## Pull requests in turn
+
+`--pr` and `--autopilot` run one loop after another in the session that was started, instead of a
+child run each as `--parallel` does. The stop points can then still ask, the fences and grants are
+the session's own, and Codex can run them. The cost is one long context, so the run records each
+result in a file and reads the procedures again after a summary.
+
+- A merge moves the base branch under every pull request still waiting. A run that merges therefore
+  updates each branch before its review, so that no merge rests on a review or a CI run of an older
+  base. GitHub makes that merge, so no local setting shapes it.
+- A flag that names the pull requests answers the question of which to take, so none is asked. Only
+  dependencies move one ahead of another.
+- `--autopilot` defaults to `thorough` because nobody reads an accepted finding before the merge.
+- A pull request stacked on a merged branch is pointed elsewhere before the branch is deleted: only a
+  deletion GitHub makes itself is documented to do that.
+
 ## Parallel runs
 
 `--parallel <n>` splits a run in two roles. The session that started it asks which pull requests
@@ -219,7 +235,7 @@ shows the resolution and stops before committing it.
 
 ## Tests
 
-`tests/extract-fences.sh` extracts the fences from the procedure and runs them against recorded API
+`tests/extract-fences.sh` extracts the fences from the procedures and runs them against recorded API
 responses through a `gh` stub, so the tests exercise the shipped text. `## Unexercised paths` in each
 procedure lists what has not been observed against a live reviewer.
 
