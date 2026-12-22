@@ -7,6 +7,8 @@
 #   pr          PR number, one line. "FAIL" exits non-zero; "EMPTY" prints nothing.
 #   graphql.json  raw GraphQL payload. Used only when a real jq is available.
 #   rows        post-jq rows, used when jq is not available.
+#   pulls.json  raw REST list of open pull requests. Needs a real jq.
+#   pulls-fail  if present, the list of open pull requests exits non-zero.
 #   graphql-fail  if present, every graphql call exits non-zero.
 #   checks      statusCheckRollup rows ("<status> <conclusion> <name...>").
 #   checks-fail if present, `pr view --json statusCheckRollup` exits non-zero.
@@ -54,6 +56,14 @@ case "${1:-}" in
         jq -r "$prog" < "$F/graphql.json"; exit 0
       fi
       read_or rows ""; exit 0
+    fi
+    if printf '%s\n' "$@" | grep -qF 'pulls?state=open'; then
+      [ -f "$F/pulls-fail" ] && exit 1
+      prog=""
+      while [ $# -gt 0 ]; do
+        case "$1" in --jq) prog="$2"; shift 2;; *) shift;; esac
+      done
+      jq -r "$prog" < "$F/pulls.json"; exit $?
     fi
     if printf '%s\n' "$@" | grep -q '/merge'; then
       [ -n "${REVLOOP_PUT_LOG:-}" ] && printf 'PUT %s\n' "$*" >> "$REVLOOP_PUT_LOG"

@@ -63,8 +63,8 @@ entry point.
 ## Steps
 
 1. Parse the arguments, then probe the repository and print what you found. This is
-   [`remote-loop.md`](remote-loop.md) step 1 with its branch-protection read and its `gh --version`
-   check removed and its pull-request lookup kept.
+   [`remote-loop.md`](remote-loop.md) step 1 with its branch-protection read, its `gh --version`
+   check and its choice of a pull request removed and its pull-request lookup kept.
 
    First resolve the configuration file exactly as the Config file paragraph of
    [`remote-loop.md`](remote-loop.md) step 1 says, on every run including `--no-publish`: one of
