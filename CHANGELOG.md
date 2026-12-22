@@ -8,6 +8,8 @@ so a changed fence asks every user for one re-approval. See
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-22
+
 Fences: `delete-branch` was added, which asks for one first approval under `--autopilot`. The other
 four did not change.
 
@@ -593,6 +595,7 @@ Fences: initial release.
 - Development: tool versions are pinned in `mise.toml`. Run `mise install` before
   `npm run check:all`, or the `shellcheck` and `jq` checks are skipped.
 
+[0.22.0]: https://github.com/iwmaeda/revloop/releases/tag/v0.22.0
 [0.21.0]: https://github.com/iwmaeda/revloop/releases/tag/v0.21.0
 [0.20.0]: https://github.com/iwmaeda/revloop/releases/tag/v0.20.0
 [0.19.1]: https://github.com/iwmaeda/revloop/releases/tag/v0.19.1
