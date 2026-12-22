@@ -27,7 +27,7 @@ depaginate() {
 }
 
 caught() { # caught <text> -> CAUGHT | MISSED
-  if printf '%s\n' "$1" | grep -qiE "$CITATION"; then echo CAUGHT; else echo MISSED; fi
+  if grep -qiE "$CITATION" <<< "$1"; then echo CAUGHT; else echo MISSED; fi
 }
 
 # Every procedure, every command and every Codex skill is scanned.

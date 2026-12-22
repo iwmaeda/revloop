@@ -36,6 +36,8 @@ The stop points are the commit-split proposal, a base-conflict resolution and ju
 `--auto` suppresses all three. On a `--merge` run that accepted anything, a level with an acceptable
 band adds the accepted-findings list before the CI wait. `--auto` cannot suppress that one: step 1
 refuses the combination. An abort is a stop, not a question: in either mode, report and finish.
+Choosing among open pull requests, in step 1, is a question, not a stop point: `--auto` does not
+suppress it, and [`pr-order.md`](pr-order.md) says when it is asked.
 
 `--auto` controls these procedure confirmations only. It does not grant host permissions or bypass
 the host's sandbox, approval policy, or other stops explicitly required by this procedure.
@@ -54,6 +56,7 @@ report with its reason.
 
 - Work has reached a stopping point and you want it reviewed on a PR.
 - You fixed review findings and want the next round on the same PR.
+- The checkout holds no work and a pull request of yours is open. Step 1 chooses it.
 - You are resuming an interrupted loop. Start it again with the same command or skill; nothing selects
   a step to start at.
 - Not for authoring the change, or for committing without triggering a review.
@@ -155,12 +158,21 @@ report with its reason.
    Print nothing about the round, the reviewer or a waiting answer: **never classify a bot body in
    this step.**
 
+   **Which pull request.** Without `--parallel`, follow [`pr-order.md`](pr-order.md) before printing
+   the table. It ends with this checkout, or with a pull request taken in its place: the chosen pull
+   request below, with its number, `ref=` and `oid=`. Before it asks, apply every judgement below
+   that aborts: a run that ends anyway asks nothing. For a chosen pull request, run the `pulls/<n>`
+   read above for its number, and print the local-state line for its branch after step 2, from where
+   the run works. This checkout's branch, its upstream included, is then none of the run's.
+
    Print a resolved-configuration table with a `source` column whose value is one of `flag` /
-   `config` / `detected` / `rigor` / `builtin`, covering at least: reviewer, base branch, verify
-   commands, setup commands, branch prefixes, commit style, max rounds, timeout, merge, rigor,
-   severity source, worktree, parallel.
+   `config` / `detected` / `rigor` / `builtin` / `answer`, covering at least: reviewer, pull request,
+   base branch, verify commands, setup commands, branch prefixes, commit style, max rounds, timeout,
+   merge, rigor, severity source, worktree, parallel.
 
    - The `rigor` and `severity source` rows may only read `flag` or `builtin`.
+   - The `pull request` row reads `this checkout` or `#<n> <ref>`, and only it can read `answer`. It
+     reads `detected` when nothing was asked. Under `--parallel` it reads `several` (`detected`).
    - Give the reviewer row as `<name> (<status>)`, and as `<name> (<status>, <expectedLatency>)`
      only when the definition carries that key.
    - A row says `detected` only if a probe call detected it. Commit style and both languages come
@@ -172,7 +184,8 @@ report with its reason.
      these commands in a new work worktree, before any verify there.
    - The `worktree` row reads the path step 2 creates, `.revloop/worktrees/revloop-wt-<slug>`
      (`builtin`), `in place (--no-worktree)` (`flag`) or `in place (linked worktree)` (`detected`).
-     Under `--parallel` it reads `.revloop/worktrees/revloop-wt-pr-<n>`, one per pull request.
+     For a chosen pull request the slug is `pr-<n>`, and so it is under `--parallel`, one per pull
+     request.
    - The `parallel` row reads `<n>` (`flag`) or `off` (`builtin`).
    - Only the `max rounds` row can read `rigor`, and it does when neither the flag nor
      `defaults.maxRounds` answered. Then, and only then, print one line under the table naming the
@@ -243,6 +256,26 @@ report with its reason.
 
 2. Cut the topic branch, then move the run into a work worktree (**never commit on the base
    branch**). Name a new branch from the prefixes in the resolved configuration.
+
+   **A chosen pull request** has its branch already: no path is owned and no branch is released.
+   Leave this checkout's branch and changes as they are. `<branch>` is its `ref=`, and the start point
+   is its `oid=`.
+
+   ```bash
+   git rev-parse -q --verify "refs/heads/<ref>"   # prints nothing: no local branch yet
+   git fetch origin "<ref>:<ref>"                 # only when it printed an id that is not oid=
+   ```
+
+   Then take substep 4 below with `F=existing` and the slug `pr-<n>`, and after it substep 6. With no
+   local branch, git makes one that tracks `origin/<ref>`; count it as a branch this step created.
+   Before substep 6's `setup`, check in the worktree that `git rev-parse HEAD` prints `oid=` and
+   `git branch --show-current` prints `<ref>`; otherwise recover with `reason=head-mismatch`. To run
+   in place, `git switch <ref>` replaces the worktree, under the same two checks, and only when
+   `git status --porcelain -uall` prints nothing; otherwise abort with `reason=checkout-busy`.
+   Recovering there is switching back to the branch the checkout was on. Once the checks pass, and
+   `setup` in a worktree, go to step 3.
+
+   The rest of this step is for this checkout's own work.
 
    Run in place when `--no-worktree` was passed or this checkout is a linked worktree: on the base
    branch, cut a topic branch; on a topic branch, do nothing. Then go to step 3.
@@ -1634,6 +1667,9 @@ report with its reason.
       account's, that a firing whose fetch shows it drops the comment, even one the reviewer
       has since edited into its verdict. It has to be removed before the command runs again.
       If the read fails, say so and do not call the report clean of marks.
+    - Say which pull request the run took and how that was decided, the `order=` step 1 printed, and
+      which one is next. When it waited on an open pull request and was taken by an answer, name
+      that one, and say so again beside a merge.
     - Say everything an earlier step told you to say in the report, including every accepted
       finding with its reason, a reviewer `status` that is not `verified`, and each unexercised
       path the run took.
@@ -1936,6 +1972,8 @@ resolution, a review in its trigger's own second, and the one-runner rule.
 - The main worktree's `.revloop/`, read and written from a linked worktree.
 - The `RUN=` line, read by another session.
 - Step 1's `--parallel` judgments, and everything [`parallel.md`](parallel.md) lists as its own.
+- Step 1's choice of a pull request, step 2 on a chosen one with `head-mismatch`, and everything
+  [`pr-order.md`](pr-order.md) lists as its own.
 - Step 12's sweep, from a loop: a path recorded, retired and re-used; loops in separate checkouts
   finishing together; `WORKTREE=stuck`; `reason=inside-worktree`, which a linked checkout named in
   the `revloop-wt-` family also prints with no record or an unreadable ledger.

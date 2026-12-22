@@ -131,7 +131,7 @@ fi
 # A plain `gh pr view` fails on gh 2.4.0, so the ECC reviewer's instruction
 # names the form that works there.
 arg=$(sed -n 's/.*--append-system-prompt \\"\([^"\\]*\)\\".*/\1/p' "$ROOT/reviewers/ecc-review-pr.json")
-if printf '%s' "$arg" | grep -qF -- 'gh pr view --json'; then
+if grep -qF -- 'gh pr view --json' <<< "$arg"; then
   PASS=$((PASS + 1)); printf '  ok   ecc-review-pr is told to read the pull request with gh pr view --json\n'
 else
   FAIL=$((FAIL + 1)); printf '  FAIL the ecc-review-pr instruction does not name gh pr view --json\n'

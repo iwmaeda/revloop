@@ -101,7 +101,9 @@ On Codex, start a new session, check that `/skills` lists the four `revloop-remo
 $revloop-remote-codex-loop
 ```
 
-On a clean tree with no changes, each should print its resolved configuration table and stop. In the local table, read the
+On a clean base branch with no open pull request of yours, each should print its resolved
+configuration table and stop. With one open, a remote loop takes it and asks its reviewer for a
+review, so check for that first: `gh pr list --author @me`. In the local table, read the
 **review command** row before a real run: that string is what will be executed, and it is never
 pre-approved (a skill reviewer stops for confirmation instead). If the remote loop prompts at every step, work through [`permissions.md`](permissions.md).
 

@@ -57,8 +57,9 @@ reason.
 | `branchPrefixes` | The prefixes used in the repository's commit subjects                                                                                                   |
 | `commit.*`       | The last 20 commits: style, language, existing trailers                                                                                                 |
 
-The `source` column of the step 1 table is `flag`, `config`, `detected`, `rigor` or `builtin`.
-`rigor` marks a round cap supplied by [the rigor level](#the-rigor-level).
+The `source` column of the step 1 table is `flag`, `config`, `detected`, `rigor`, `builtin` or
+`answer`. `rigor` marks a round cap supplied by [the rigor level](#the-rigor-level), and `answer` a
+pull request you chose when [the run asked](#which-pull-request-a-run-takes).
 
 ## When configuration is missing or wrong
 
@@ -162,17 +163,52 @@ A formatter or linter that reads only the top-level `.gitignore`, such as pretti
 with `--dot`, reaches `.revloop/worktrees/` while a run is under way. Add `.revloop/` to its ignore
 file.
 
+## Which pull request a run takes
+
+A `remote-*` run reads the open pull requests first and works out which must merge before which. It
+takes one, and asks only when that does not decide. The specification is
+[`procedures/pr-order.md`](../procedures/pr-order.md).
+
+One pull request waits on another when:
+
+- it targets the other's branch;
+- the commits it adds over its own target include the other's head; or
+- its body says `Depends on #12`, `Blocked by #12`, `Stacked on #12` or `Merge after #12`, on one
+  line, with several numbers separated by commas or `and`.
+
+| Situation                                                                     | Behaviour                                            |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------- |
+| The checkout has work (a topic branch, unpushed commits, uncommitted changes) | It takes the checkout                                |
+| The checkout has work, and it waits on an open pull request                   | It asks: the other one first, or the checkout anyway |
+| No work, and one of your pull requests waits on nothing                       | It takes that one, without asking                    |
+| No work, and several wait on nothing, or none does                            | It asks                                              |
+| No work, and nothing it could take                                            | It ends (`nothing-to-review`)                        |
+
+- It could take your own open pull requests, except drafts, forks, a branch checked out in a
+  worktree, a local branch that has diverged, and a pull request from the base branch itself.
+- `--auto` does not suppress the question. Where nobody can answer, as in `claude -p`, the run ends
+  with `pr-order-unclear` and prints the order.
+- To fix the choice yourself, switch to the branch and run the command there.
+- Pull requests that do not wait on each other are independent, whatever their age or CI state, so
+  the run asks which comes first.
+- Taking a pull request leaves the checkout's branch and changes alone. With `--no-worktree` the
+  checkout switches to the branch, and only when it is clean.
+
+The `local-*` commands do not choose: they work on the checkout.
+
 ## Running several pull requests
 
 `--parallel <n>` on a `remote-*` command reviews up to `n` open pull requests at once, `n` from 2
 to 5. It needs the `claude` CLI and is not available on Codex. The specification is
 [`procedures/parallel.md`](../procedures/parallel.md).
 
-- It takes your own open pull requests on the base branch, oldest first, skipping drafts, forks,
-  stacked pull requests, a branch checked out in any worktree, and any pull request whose files
-  overlap one already taken. A pull request that conflicts with the base branch is taken, and its
-  child resolves the conflict. It prints every pull request with the reason it was skipped and stops
-  for confirmation unless `--auto`.
+- It considers the pull requests a single run could take, on the base branch, that wait on no other
+  open one, and prints every other with the reason it was skipped. A pull request that conflicts
+  with the base branch is considered, and its child resolves the conflict.
+- It then asks which to run, with checkboxes. Your answer starts the children. Of two that change
+  the same file only the older runs, and never more than `n`.
+- With `--auto` it asks only when a shared file or `n` would leave one out. Otherwise it starts all
+  of them.
 - Each pull request gets a work worktree and a child run of the same command, started with
   `claude -p … --auto --permission-mode auto` and the run's `--rigor`, `--max-rounds`, `--timeout`
   and `--config`. A child never merges.

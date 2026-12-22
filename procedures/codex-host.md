@@ -30,6 +30,8 @@ Claude Code terms map onto Codex. Where it is silent, the procedure applies as w
 - Run every fence the procedure fires with `run_in_background` as a foreground shell command instead,
   byte-identical. Re-run the wait fence while its verdict is `pending`. Do not replace a wait with a
   shorter sleep or a single API call.
+- Where `pr-order.md` asks, print the question and its options as a numbered list, end the turn, and
+  take the reply as the answer. Under `codex exec` there is nobody to answer.
 - The rule for a session that inherits this session's context covers any Codex subagent the same way
   it covers Claude Code's `fork`.
 

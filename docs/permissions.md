@@ -67,8 +67,8 @@ To grant subcommands individually instead, use `Bash(git status:*)`, `Bash(git d
 `Bash(git branch:*)`, `Bash(git push:*)`, `Bash(git rev-parse:*)`, `Bash(git merge:*)`,
 `Bash(git merge-base:*)`, `Bash(git fetch:*)`, `Bash(git switch:*)`, `Bash(git ls-files:*)`,
 `Bash(git pull:*)`, `Bash(git worktree:*)`, `Bash(git stash:*)`, `Bash(git restore:*)`,
-`Bash(git rm:*)`, `Bash(git cat-file:*)`, `Bash(git write-tree:*)`, `Bash(git diff-tree:*)`
-and `Bash(git check-ignore:*)`.
+`Bash(git rm:*)`, `Bash(git cat-file:*)`, `Bash(git write-tree:*)`, `Bash(git diff-tree:*)`,
+`Bash(git rev-list:*)` and `Bash(git check-ignore:*)`.
 
 ## What is not pre-approved
 
@@ -83,6 +83,7 @@ grader's command line before anything runs.
 | A verify command                  | Every round                          | The configuration file, or detected  |
 | A subprocess reviewer's `command` | Every round                          | The reviewer definition              |
 | The grader, on a graded run       | Every round                          | The procedure. Only the model varies |
+| The open-pull-request read        | Once for each base branch            | The procedure. It carries the base   |
 | A worktree creation, in step 3    | Every time, including under `--auto` | The procedure. It carries a path     |
 | A work worktree, in step 2        | Every run, including under `--auto`  | The procedure. It carries a branch   |
 | A setup command                   | Every work worktree                  | The configuration file               |

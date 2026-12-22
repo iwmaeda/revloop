@@ -28,7 +28,7 @@ fm() { awk 'NR==1 { if ($0 != "---") exit; next } /^---$/ { exit } { print }' "$
 
 # A flag is a whole token: --merge must not match inside --merge-method.
 hasflag() { # hasflag <text> <flag> -> YES | NO
-  if printf '%s' "$1" | grep -qE "(^|[^A-Za-z0-9-])$2([^A-Za-z0-9-]|\$)"; then echo YES; else echo NO; fi
+  if grep -qE "(^|[^A-Za-z0-9-])$2([^A-Za-z0-9-]|\$)" <<< "$1"; then echo YES; else echo NO; fi
 }
 
 # --- hasflag itself ---

@@ -34,18 +34,18 @@ comments. The local commands post no comments and never merge.
 /revloop:local-custom-loop --config ./my-reviewer.json
 ```
 
-| Flag               | Commands        | Default      | What it does                                                        |
-| ------------------ | --------------- | ------------ | ------------------------------------------------------------------- |
-| `--rigor <level>`  | all             | `standard`   | How strictly the run must finish (see below)                        |
-| `--max-rounds <n>` | all             | by `--rigor` | Abort if the loop has not converged by then                         |
-| `--auto`           | all             | off          | Run through the stop points, except a local reviewer's confirmation |
-| `--no-worktree`    | all             | off          | Run in the checkout instead of a work worktree                      |
-| `--merge`          | `remote-*`      | off          | After convergence, wait for green CI and merge                      |
-| `--timeout <dur>`  | `remote-*`      | `30m`        | Cap on waiting for one trigger's verdict                            |
-| `--parallel <n>`   | `remote-*`      | off          | Run the loop on up to n open pull requests at once                  |
-| `--model <name>`   | `local-*`       | `sonnet`     | The model a subprocess review with `{reviewModel}` runs on          |
-| `--no-publish`     | `local-*`       | off          | End at the commit: no push, no pull request                         |
-| `--config <path>`  | `*-custom-loop` | required     | The reviewer definition this run drives                             |
+| Flag               | Commands        | Default      | What it does                                                                                 |
+| ------------------ | --------------- | ------------ | -------------------------------------------------------------------------------------------- |
+| `--rigor <level>`  | all             | `standard`   | How strictly the run must finish (see below)                                                 |
+| `--max-rounds <n>` | all             | by `--rigor` | Abort if the loop has not converged by then                                                  |
+| `--auto`           | all             | off          | Run through the stop points, except a local reviewer's confirmation and an unclear PR choice |
+| `--no-worktree`    | all             | off          | Run in the checkout instead of a work worktree                                               |
+| `--merge`          | `remote-*`      | off          | After convergence, wait for green CI and merge                                               |
+| `--timeout <dur>`  | `remote-*`      | `30m`        | Cap on waiting for one trigger's verdict                                                     |
+| `--parallel <n>`   | `remote-*`      | off          | Run the loop on up to n open pull requests you pick, at once                                 |
+| `--model <name>`   | `local-*`       | `sonnet`     | The model a subprocess review with `{reviewModel}` runs on                                   |
+| `--no-publish`     | `local-*`       | off          | End at the commit: no push, no pull request                                                  |
+| `--config <path>`  | `*-custom-loop` | required     | The reviewer definition this run drives                                                      |
 
 ## How it works
 
