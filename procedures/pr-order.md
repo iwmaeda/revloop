@@ -1,7 +1,8 @@
 # Choosing the pull request
 
 Step 1 of [`remote-loop.md`](remote-loop.md) follows this page to decide what the run works on, and
-[`parallel.md`](parallel.md) uses its reads and its question. Nothing here writes.
+[`parallel.md`](parallel.md) uses its reads and its question. With `--pr` or `--autopilot`,
+[`queue.md`](queue.md) uses the block alone: nothing is decided or asked here. Nothing here writes.
 
 Skip this page in a worktree under `.revloop/worktrees/`: its branch was chosen when the worktree
 was made, and a child run cannot ask.
@@ -150,7 +151,7 @@ of its upstream, or when an uncommitted path is the change's own, as step 2 of
 - `nothing-to-review` prints step 1's table first, and every `PR=` row with its `skip=`. For
   `checked-out`, name the worktree from `git worktree list --porcelain`: the same command run inside
   it works on that branch.
-- One run takes one pull request.
+- One run takes one pull request. `--pr` or `--autopilot` takes several in turn.
 
 Print the decision under the rows, and carry it into the report with `order=` and what is left:
 

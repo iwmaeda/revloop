@@ -17,6 +17,10 @@ extract_accelerated() {
       grep -q 'seq 1 20' <<< "$src" || { echo "accel: loop pattern missing in $id" >&2; exit 2; }
       src="${src//seq 1 20/seq 1 ${ACCEL_CI_ITERS:-2}}"
       ;;
+    delete-branch)
+      grep -q 'sleep 5' <<< "$src" || { echo "accel: retry pattern missing in $id" >&2; exit 2; }
+      src="${src//sleep 5/sleep 0}"
+      ;;
   esac
   grep -q 'sleep 30' <<< "$src" && src="${src//sleep 30/sleep 1}"
   printf '%s\n' "$src" > "$out"

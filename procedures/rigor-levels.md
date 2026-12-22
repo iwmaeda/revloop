@@ -21,7 +21,8 @@ of the four words below, abort with `reason=unknown-rigor-level` and print the f
   it blocks.
 - The default is `standard`. A finding left unfixed in the band is recorded, explained and listed.
 - At a level with a band, `--merge --auto` aborts with `reason=unreviewed-accept-merge` (step 1 of
-  `remote-loop.md`); type `--rigor thorough` to merge unattended. `--merge` without `--auto` stops
+  `remote-loop.md`); type `--rigor thorough` to merge unattended. `--autopilot` sets `thorough` when no
+  level is typed, and aborts the same way on a typed level with a band. `--merge` without `--auto` stops
   at step 12 of that file, which confirms the accepted list.
 - `exhaustive` differs from `thorough` only in the sweeps owed and the round cap. It adds no
   confirming round over an unchanged tree.

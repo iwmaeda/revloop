@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Structural guards on the fences in procedures/remote-loop.md and on what
+# Structural guards on the fences in procedures/remote-loop.md and
+# procedures/queue.md and on what
 # procedures/*.md and commands/*.md may carry. Also reads tests/fence-hashes.txt
 # and docs/permissions.md.
 set -uo pipefail
