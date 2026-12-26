@@ -1,0 +1,45 @@
+{
+  "data": {
+    "repository": {
+      "pullRequest": {
+        "comments": {
+          "nodes": [
+            {
+              "createdAt": "2026-12-26T02:24:22Z",
+              "databaseId": 111,
+              "body": "@codex review the previous round fixed a parser that dropped the last field of a row. List every remaining occurrence of that same shape in this diff, in this one comment, rather than the first one.\n\n<!-- revloop:trigger v=1 reviewer=codex bot=chatgpt-codex-connector head=1a2b3c4d oid=1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b round=2 -->",
+              "author": {
+                "login": "iwmaeda",
+                "__typename": "User"
+              },
+              "reactionGroups": []
+            },
+            {
+              "createdAt": "2026-12-26T02:24:28Z",
+              "databaseId": 222,
+              "body": "Starting coding tasks from PR comments is currently unavailable. To request a code review, comment `@codex review`.",
+              "author": {
+                "login": "chatgpt-codex-connector",
+                "__typename": "Bot"
+              },
+              "reactionGroups": []
+            },
+            {
+              "createdAt": "2026-12-26T02:25:10Z",
+              "databaseId": 112,
+              "body": "@codex review\n\n<!-- revloop:trigger v=1 reviewer=codex bot=chatgpt-codex-connector head=1a2b3c4d oid=1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b round=2 attempt=2 -->",
+              "author": {
+                "login": "iwmaeda",
+                "__typename": "User"
+              },
+              "reactionGroups": []
+            }
+          ]
+        },
+        "reviews": {
+          "nodes": []
+        }
+      }
+    }
+  }
+}

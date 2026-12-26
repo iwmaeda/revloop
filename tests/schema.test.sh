@@ -212,6 +212,7 @@ rreject "local-command with trigger" '{"kind":"local-command","invoke":"skill","
 # cleanPatterns has no consumer in the local loop. rateLimitPatterns has one
 # and is accepted below.
 rreject "local-command with cleanPatterns" '{"kind":"local-command","invoke":"skill","command":"x","cleanPatterns":["^ok"]}'
+rreject "local-command with misreadPatterns" '{"kind":"local-command","invoke":"skill","command":"x","misreadPatterns":["^task"]}'
 rreject "local-command with markerTolerated" '{"kind":"local-command","invoke":"skill","command":"x","markerTolerated":"verified"}'
 rreject "unknown invoke" '{"kind":"local-command","invoke":"exec","command":"x"}'
 rreject "unknown kind" '{"kind":"webhook","botLogin":"a[bot]"}'
@@ -359,6 +360,10 @@ raccept "a local reviewer with a map" '{"kind":"local-command","invoke":"subproc
 # rateLimitPatterns is allowed on both kinds.
 raccept "a local reviewer with a rate limit" '{"kind":"local-command","invoke":"subprocess","command":"claude -p x","rateLimitPatterns":["out of quota"]}'
 raccept "a github reviewer with one too" '{"botLogin":"a[bot]","trigger":"@a review","rateLimitPatterns":["quota exceeded"]}'
+
+# misreadPatterns answers a posted trigger, so only a github reviewer has one.
+raccept "a github reviewer with misreadPatterns" '{"botLogin":"a[bot]","trigger":"@a review","misreadPatterns":["^I cannot start that task"]}'
+rreject "misreadPatterns as a string" '{"botLogin":"a[bot]","trigger":"@a review","misreadPatterns":"^I cannot"}'
 
 # A ladder longer than the canonical one must share a rung, so sharing is valid.
 raccept "a five-rung ladder sharing a rung" '{"botLogin":"a[bot]","trigger":"@a review","severityLevels":["S0","S1","S2","S3","S4"],"severityMap":{"S0":"critical","S1":"high","S2":"high","S3":"medium","S4":"low"}}'

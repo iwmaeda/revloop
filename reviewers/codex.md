@@ -41,7 +41,14 @@ and on Codex by `$revloop-remote-codex-loop`.
   and the wait fence drops it.
 - The reviewer's 👍 lands on the pull request's description, not on the trigger comment, so the
   `reaction` verdict does not fire.
-- `@codex review <focus>` is accepted and answered.
+- `@codex review <focus>` is accepted and usually answered. A focus that recounts the last round and
+  gives an instruction is sometimes taken for a coding task. `@codex review` alone has not been.
+- The reply to a trigger taken for a coding task starts
+  `Starting coding tasks from PR comments is currently unavailable.` and arrives in about 6 seconds.
+  No review follows. `@codex review` alone at the same HEAD then draws one.
+- In a repository with no Codex environment, a mention of `@codex` taken for a coding task draws
+  `To use Codex here, [create an environment for this repo]`. A mention in the pull request's
+  description is enough.
 - The trigger is answered with the revloop marker appended.
 - REST spells the login `chatgpt-codex-connector[bot]`, and GraphQL `chatgpt-codex-connector`.
 
@@ -54,3 +61,7 @@ and on Codex by `$revloop-remote-codex-loop`.
 - Whether a trigger posted after a rate limit, at an unchanged HEAD, draws a review once the quota
   is back.
 - Whether an answer always follows a failure notice, and what other wording a failure takes.
+- How often `@codex review for <scope>`, the form Codex's documentation gives, is taken for a coding
+  task.
+- Whether a trigger with a focus draws the environment reply.
+- What a misread trigger starts when coding tasks from comments are available.

@@ -5,6 +5,10 @@
   "botLogin": "chatgpt-codex-connector[bot]",
   "cleanPatterns": ["^(<!--[^>]*-->\\s*)*Codex Review: Didn't find any major issues\\."],
   "rateLimitPatterns": ["You have reached your Codex usage limits"],
+  "misreadPatterns": [
+    "^(<!--[^>]*-->\\s*)*Starting coding tasks from PR comments",
+    "^(<!--[^>]*-->\\s*)*To use Codex here, \\[?create an environment"
+  ],
   "severityLevels": ["P1", "P2", "P3"],
   "severityMap": { "P1": "critical", "P2": "high", "P3": "low" },
   "markerTolerated": "verified",

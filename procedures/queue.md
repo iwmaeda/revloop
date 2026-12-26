@@ -176,7 +176,7 @@ The stop points of [`remote-loop.md`](remote-loop.md) apply to each pull request
    or when merging and it does not read `merge=ok`. A failure of its own leaves the others their
    turn. Stop the run, and leave out the rest as `not-reached`, on a cause the next one would meet too:
 
-   - `reviewer-rate-limited`, `no-verdict` and `api`;
+   - `reviewer-rate-limited`, `trigger-misread`, `no-verdict` and `api`;
    - `MERGE=failed`, whose merge may or may not have happened;
    - a work worktree step 12 could not remove;
    - a merge or a branch deletion the host's permission system refused. It is the user's to make:

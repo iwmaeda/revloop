@@ -97,6 +97,24 @@ expect "it does not read the recorded failure notice" "$(clean "$(body "$RECORDE
 expect "  nor the recorded status card"               "$(clean "$(body "$RECORDED" 6565892353)")" "false"
 expect "  nor the phrase after other text"            "$(clean "$(printf 'One finding below.\n\n%s' "$PHRASE")")" "false"
 
+# misreadPatterns is matched by hand too. Every shipped pattern is tried, as step 9 does.
+hits() { # hits <key> <body> -> true | false
+  jq -r --arg b "$2" --arg k "$1" '[.[$k][] as $p|$b|test($p)]|any' "$ROOT/reviewers/codex.json"
+}
+TASK=$(body verdict/codex-misread 222)
+# shellcheck disable=SC2016
+SETUP='To use Codex here, [create an environment for this repo](https://chatgpt.com/codex/cloud/settings/environments).'
+expect "misreadPatterns reads the recorded coding-task reply" "$(hits misreadPatterns "$TASK")" "true"
+expect "  and the reply that asks for an environment" "$(hits misreadPatterns "$SETUP")" "true"
+expect "  and one under an HTML comment"              "$(hits misreadPatterns "$(printf '<!-- a -->\n\n%s' "$TASK")")" "true"
+expect "it does not read the clean comment"           "$(hits misreadPatterns "$(body "$RECORDED" 6565907617)")" "false"
+expect "  nor the failure notice"                     "$(hits misreadPatterns "$(body "$RECORDED" 6565895778)")" "false"
+expect "  nor the status card"                        "$(hits misreadPatterns "$(body "$RECORDED" 6565892353)")" "false"
+expect "  nor the rate-limit reply"                   "$(hits misreadPatterns "$(body verdict/rate-limit-comment 444)")" "false"
+expect "  nor the reply quoted after other text"      "$(hits misreadPatterns "$(printf 'One finding below.\n\n> %s' "$TASK")")" "false"
+expect "cleanPatterns does not read the task reply"   "$(hits cleanPatterns "$TASK")" "false"
+expect "  nor does rateLimitPatterns"                 "$(hits rateLimitPatterns "$TASK")" "false"
+
 # A bot comment carrying the viewer's own eyes reaction is dropped, whatever its body.
 o=$(run verdict/viewer-marked-comment)
 refute "a viewer-marked comment is not emitted"    "$o" "comment "

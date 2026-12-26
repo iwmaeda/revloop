@@ -67,7 +67,7 @@ expect "step 12 points at it"                 "$RFLAT" '`delete-branch` fence of
 
 # --- going on, stopping, reporting ---
 expect "a failure leaves the others their turn" "$FLAT" 'A failure of its own leaves the others their turn.'
-for r in reviewer-rate-limited no-verdict api 'MERGE=failed'; do
+for r in reviewer-rate-limited trigger-misread no-verdict api 'MERGE=failed'; do
   expect "the run stops on $r"                "$FLAT" "\`$r\`"
 done
 expect "a refused merge is the user's"        "$FLAT" 'never make it another way'

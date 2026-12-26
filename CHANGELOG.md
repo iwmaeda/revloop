@@ -8,6 +8,25 @@ so a changed fence asks every user for one re-approval. See
 
 ## [Unreleased]
 
+Fences: none changed.
+
+### Added
+
+- `misreadPatterns` in a `github-comment` reviewer definition: what the reviewer says when it takes
+  the trigger for something other than a review request.
+
+### Changed
+
+- The focus a trigger may carry from round 2 is written `@codex review for <scope>`. It no longer
+  recounts the last round or gives an instruction, which Codex can take for a coding task.
+
+### Fixed
+
+- `remote-codex-loop` goes on when Codex answers a trigger with
+  `Starting coding tasks from PR comments is currently unavailable`. The round posts `@codex review`
+  alone once, at once and under the same round number, and leaves no 👀 on the reply. It used to wait
+  out `--timeout` and abort with `no-verdict`. A second such reply aborts with `trigger-misread`.
+
 ## [0.22.0] - 2026-12-22
 
 Fences: `delete-branch` was added, which asks for one first approval under `--autopilot`. The other

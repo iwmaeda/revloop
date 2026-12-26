@@ -129,6 +129,29 @@ refute "  not the round it re-took"             "$o" "round=21"
 expect "  the head binding is unchanged"        "$o" "marker_head=65d73ddd"
 expect "  and the review after it is adopted"   "$o" "review_id=950"
 
+# A reply to a trigger the reviewer took for a coding task. The fence hands it to
+# step 9, which posts the trigger alone at the same round.
+o=$(r codex-misread)
+expect "a misread trigger's reply is a comment" "$o" "VERDICT=comment"
+expect "  it carries the comment id"            "$o" "cid=222"
+expect "  and the round to post again"          "$o" "round=2"
+expect "  on the trigger it answers"            "$o" "trigger=2026-12-26T02:24:22Z"
+
+# The re-post takes the baseline, so the reply needs no mark to stay unread.
+o=$(r codex-misread-repost)
+expect "the re-post becomes the baseline"       "$o" "trigger=2026-12-26T02:25:10Z"
+expect "  and nothing has answered it yet"      "$o" "VERDICT=pending"
+refute "  the older reply is not read again"    "$o" "VERDICT=comment"
+
+o=$(r codex-misread-repost-clean)
+expect "the answer after it is adopted"         "$o" "cid=333"
+expect "  at the round of the misread trigger"  "$o" "round=2"
+refute "  not the older reply"                  "$o" "cid=222"
+
+o=$(r codex-misread-twice)
+expect "a second misread is a comment too"      "$o" "cid=223"
+expect "  on the re-post"                       "$o" "trigger=2026-12-26T02:25:10Z"
+
 # Two reviews answer one round. The fence names the newer one only; EXTRA=
 # carries a comment and never a second review.
 o=$(r retry-both-answered)

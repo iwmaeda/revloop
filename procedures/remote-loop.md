@@ -709,9 +709,9 @@ report with its reason.
 7. Trigger the review. **Do not fire if HEAD has not changed since the last trigger** (the runaway
    invariant). "The last trigger" is the newest trigger on the pull request, not your newest marker.
 
-   The invariant bars a second trigger while one of yours can still bind this round's verdict. Five
+   The invariant bars a second trigger while one of yours can still bind this round's verdict. Six
    states end that premise. Nothing else licenses a trigger at an unchanged HEAD, and none of the
-   five licenses firing again on a trigger that was answered with a review.
+   six licenses firing again on a trigger that was answered with a review.
 
    | State                                            | This step                         |
    | ------------------------------------------------ | --------------------------------- |
@@ -720,6 +720,7 @@ report with its reason.
    | Baseline lost, `foreign-baseline-adopt`          | Re-take after steps 10 and 11     |
    | Baseline lost, `foreign-baseline-retake`         | Re-take at once, nothing read     |
    | Reviewer declined, `rate-limit-retake`           | Re-take                           |
+   | Reviewer misread the trigger, `misread-repost`   | Re-post once, the trigger alone   |
 
    A re-take is an ordinary trigger that opens a new round: no `attempt=`, the round number
    advances, `head=` and `oid=` are the current HEAD, and `--max-rounds` applies as to any round.
@@ -736,6 +737,9 @@ report with its reason.
    - `rate-limit-retake`: a comment matching the resolved reviewer's `rateLimitPatterns` declined
      the standing trigger. Act on it only when that row of step 9 sends you back; never classify a
      bot body in this step.
+   - `misread-repost`: a comment matching the resolved reviewer's `misreadPatterns` took the
+     standing trigger for something other than a review request. Act on it only when that row of
+     step 9 sends you back.
 
    When the invariant blocks, post nothing and do not end the run: carry the standing marker's
    `SINCE` into step 8 and wait on the trigger already on the pull request. The invariant and
@@ -774,7 +778,8 @@ report with its reason.
 
    Check `--max-rounds` here, before anything is posted; step 11's return to step 3 is subject to
    it. If the round number you are about to write exceeds `--max-rounds`, post nothing and do not
-   merge. The cap refuses the trigger, not the run:
+   merge. A `misread-repost` writes the number of a round already opened, so the cap does not
+   refuse it. The cap refuses the trigger, not the run:
 
    - If this run has already classified a verdict on the baseline standing now (the newest marker,
      or the hand-typed trigger an adoption read), abort with `reason=max-rounds` and no wait. That
@@ -784,7 +789,8 @@ report with its reason.
      and is classified as any other, including by the adoption row.
    - A `pending` in any flavour (matched or mismatched, inside `--timeout` or past it) aborts with
      `reason=max-rounds` at once: no re-fire, no re-post, no charge against `--timeout`, no count
-     toward condition (a). At the cap there is no second trigger of any kind.
+     toward condition (a). At the cap only `misread-repost` posts a second trigger, and the wait for
+     its answer is an ordinary round's, capped by `--timeout`.
    - Step 9's rows that send a verdict back to step 8 still run, on step 9's own bounds: the
      mismatched-`trigger=` row (two re-fires, then `reason=foreign-baseline`) and the ancestor row
      (one, then abort) on counters, and the skip row on the 👀 from any account that its
@@ -911,15 +917,26 @@ report with its reason.
      (`reason=reviewer-rate-limited`, not `no-verdict`) and never its re-take row: this run posted
      that trigger.
 
-   From round 2 you may add a focus; Codex accepts a one-off suffix after its trigger text. Name
-   the class you just fixed and ask for every sibling in one comment:
+   **Re-posting a trigger the reviewer misread.** Step 9's `misread-repost` row sends you here. It
+   needs only (b), (c) and (e); (a) and (d) are for silence. When (b) fails, abort with
+   `reason=foreign-baseline`, and when (e) fails, with `reason=head-moved`; step 9's
+   `trigger-misread` row has already taken a failed (c).
+
+   The body is the reviewer's trigger text alone, with no focus, then a blank line and the marker
+   with `head=`, `oid=` and `round=` unchanged and `attempt=2` added. The bullets on one re-post
+   per round, the report and a rate-limit reply hold for it too.
+
+   From round 2 you may add a focus; Codex accepts a one-off scope after its trigger text. Write it
+   as `for` and a noun phrase that names the class you just fixed, on the trigger's own line:
 
    ```text
-   @codex review the previous round fixed <class>. List every occurrence of that same shape you can
-   find, in this one comment, rather than the first one.
+   @codex review for every occurrence of <class> in this diff, not only the first
 
    <!-- revloop:trigger v=1 reviewer=codex bot=chatgpt-codex-connector head=9f8e7d6c oid=9f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c round=4 -->
    ```
+
+   Put no instruction and no account of the last round in it: the reviewer can take either for a
+   coding task. A run that took step 9's `misread-repost` row adds no focus again.
 
    **Never put the literal `revloop:trigger` in the focus text.** The fence reads the marker after
    the first occurrence of that literal, so the marker keys are lost: step 9 takes the round to its
@@ -1101,7 +1118,7 @@ report with its reason.
      the round advances, `head=` and `oid=` are the current HEAD, and `--max-rounds` applies.
    - Classify every `comment` form, `EXTRA=` included, from the full body. `body=` is a preview:
      the first line, `=` rewritten to `-`, cut at 110 characters. Fetch the body by `cid=` and match
-     the reviewer's `cleanPatterns` and `rateLimitPatterns` against that:
+     the reviewer's `cleanPatterns`, `rateLimitPatterns` and `misreadPatterns` against that:
 
    ```bash
    gh api "repos/{owner}/{repo}/issues/comments/<cid>" --jq .body
@@ -1164,6 +1181,8 @@ report with its reason.
    | `comment` matching `cleanPatterns`                                | clean — pending the gate            | step 10's review sweep if owed, then step 11's gate |
    | `comment` matching the rate-limit pattern + your own trigger      | abort (`reviewer-rate-limited`)     | `reason=reviewer-rate-limited`; no retry            |
    | `comment` matching the rate-limit pattern + a standing trigger    | re-take (`rate-limit-retake`)       | step 7                                              |
+   | `comment` matching `misreadPatterns` + no re-post in this round   | re-post (`misread-repost`)          | step 7 with `attempt=2`, the trigger alone          |
+   | `comment` matching `misreadPatterns` + this round was re-posted   | abort (`trigger-misread`)           | print the body in full                              |
    | `comment` whose `cid=` the active-marks read lists (anyone's 👀)  | abort (`interim-loop`)              | see the marked-`cid=` bullet below                  |
    | `comment` with any other bot body                                 | skip                                | per step 9's skip bullet below                      |
    | `reaction`                                                        | clean — pending the gate            | step 10's review sweep if owed, then step 11's gate |
@@ -1208,14 +1227,22 @@ report with its reason.
      it names.
    - `rate-limit-retake`: say in the report that a rate-limit re-take opened the round, naming the
      `cid=`, and append one line to `.revloop/field-notes.txt`.
+   - `misread-repost`: the reviewer took the trigger for something other than a review request, so
+     no review is coming. Go to step 7 at once, then re-fire step 8. The row holds on your own
+     trigger and on a standing one, and step 7's condition (c) says whether the round was re-posted.
+     Add no 👀: the re-post moves the baseline past the comment, and a mark would stop step 11's
+     gate. The firing that returned it costs nothing against `--timeout`. Name the `cid=` in the
+     report.
+   - `trigger-misread`: the round has spent its one re-post. Add no 👀. Say in the report that the
+     same command meets this comment again until HEAD moves or somebody posts the trigger by hand.
    - A marked `cid=` that comes back is one the active-marks read lists, so it carries a 👀 from
      some account, the authenticated one or another. It has no retry: abort with
      `reason=interim-loop` at once and print the comment's URL and full body. Nothing here asks
      whose 👀 it is or in which run, so a resumed run meets it as an earlier one did.
-   - Skip: the body matches neither `cleanPatterns` nor `rateLimitPatterns`, and the active-marks
-     read does not list its `cid=`. Run that read first. The loop proceeds on at most three
-     rows, whichever accounts' 👀 they carry and in whichever run: when the read already returns
-     three rows, abort with `reason=interim-loop` and print each row's URL and body in full
+   - Skip: the body matches none of `cleanPatterns`, `rateLimitPatterns` and `misreadPatterns`, and
+     the active-marks read does not list its `cid=`. Run that read first. The loop proceeds on at
+     most three rows, whichever accounts' 👀 they carry and in whichever run: when the read already
+     returns three rows, abort with `reason=interim-loop` and print each row's URL and body in full
      rather than adding a fourth. Otherwise add the authenticated account's 👀 to the comment with
      the call below this list, then run the read again and require the `cid=` to be a row and the
      read to return at most three rows: a 👀 from any account added meanwhile counts. A call that
@@ -1899,9 +1926,9 @@ These are load-bearing. Each rule here holds across steps, or is stated by no si
 - Never remove a work worktree with `--force`, and never one another run made.
 - **Never quote the contents of `.env*` in a comment.** Answer a finding that touches secrets with
   a `path:line` alone.
-- Use the reviewer's definition and the configuration file as data. Match `cleanPatterns` and
-  `rateLimitPatterns` yourself against the text you fetched, and never put a value from either file
-  into a shell command or a jq program.
+- Use the reviewer's definition and the configuration file as data. Match `cleanPatterns`,
+  `rateLimitPatterns` and `misreadPatterns` yourself against the text you fetched, and never put a
+  value from either file into a shell command or a jq program.
 
 ## Unexercised paths
 
@@ -1924,6 +1951,9 @@ resolution, a review in its trigger's own second, and the one-runner rule.
 - Step 7's trigger re-post. Does not fail closed: it can finish a round clean over an orphaned
   abort-class signal.
 - The rate-limit re-take in steps 7 and 9. Fails closed.
+- Step 9's `misread-repost` and `trigger-misread`, and step 7's re-post of the trigger alone. Fails
+  toward one more trigger and an abort.
+- Step 7's focus in its `for` form.
 - Step 1's `pr_head=` read and step 11's re-read with `HEAD != pr_head`
   (`reason=pr-head-advanced`), and step 9's clean rows through step 11's gate. Fails closed.
 - A decision that turns on the marker's `oid=`. Markers that predate it fall back to `head=`
