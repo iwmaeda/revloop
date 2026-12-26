@@ -16,19 +16,20 @@ supported by the pull-request loops: there is no trigger comment to bind a round
 
 Open a scratch pull request, post the reviewer's trigger, and record:
 
-| Question                                            | Where the answer goes                                      |
-| --------------------------------------------------- | ---------------------------------------------------------- |
-| What text triggers it?                              | `trigger`                                                  |
-| What login does it post as?                         | `botLogin`                                                 |
-| What does it say when it finds nothing?             | `cleanPatterns`                                            |
-| What does it say when it is rate-limited?           | `rateLimitPatterns`                                        |
-| What severity words does it use?                    | `severityLevels`, most severe first                        |
-| What does each of them mean?                        | `severityMap`, onto `critical` / `high` / `medium` / `low` |
-| How long did it take?                               | `expectedLatency`                                          |
-| Does it still answer with the marker appended?      | `markerTolerated`                                          |
-| Do findings arrive as a review, a comment, or both? | The card                                                   |
-| How many findings in one round?                     | The card                                                   |
-| Does it post anything before the real review?       | The card; see [below](#if-it-posts-a-preamble-first)       |
+| Question                                               | Where the answer goes                                      |
+| ------------------------------------------------------ | ---------------------------------------------------------- |
+| What text triggers it?                                 | `trigger`                                                  |
+| What login does it post as?                            | `botLogin`                                                 |
+| What does it say when it finds nothing?                | `cleanPatterns`                                            |
+| What does it say when it is rate-limited?              | `rateLimitPatterns`                                        |
+| What does it say when it takes the trigger for a task? | `misreadPatterns`                                          |
+| What severity words does it use?                       | `severityLevels`, most severe first                        |
+| What does each of them mean?                           | `severityMap`, onto `critical` / `high` / `medium` / `low` |
+| How long did it take?                                  | `expectedLatency`                                          |
+| Does it still answer with the marker appended?         | `markerTolerated`                                          |
+| Do findings arrive as a review, a comment, or both?    | The card                                                   |
+| How many findings in one round?                        | The card                                                   |
+| Does it post anything before the real review?          | The card; see [below](#if-it-posts-a-preamble-first)       |
 
 Read the raw API, which shows which endpoint each item came from:
 

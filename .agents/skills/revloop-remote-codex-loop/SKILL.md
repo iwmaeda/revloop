@@ -51,6 +51,8 @@ the one for `standard`: when neither the flag nor the key sets it, the level doe
   finding with no inline comment, so never call a round clean by counting inline comments.
 - A rate-limit reply arrives within seconds. The round aborts on it and this run does not retry.
   Run this skill again once the quota is back; it resumes at the same HEAD.
+- Codex can take a trigger with a focus for a coding task and say so within seconds. The round then
+  posts `@codex review` alone, once, and goes on.
 
 ## Run the procedure
 

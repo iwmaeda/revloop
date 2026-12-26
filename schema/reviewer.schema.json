@@ -34,6 +34,9 @@
             },
             {
               "required": ["cleanPatterns"]
+            },
+            {
+              "required": ["misreadPatterns"]
             }
           ]
         }
@@ -157,6 +160,13 @@
         "type": "string"
       },
       "description": "Both kinds. The pull-request loop matches these against a bot comment's body, and the local loop against the review's output. A match aborts the round and the run does not retry; run the command again later, which re-takes a pull-request round. A bot comment that starts with a clean phrase is not read as a rate limit. Match the fixed part of the message, never a reset time or a count."
+    },
+    "misreadPatterns": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "github-comment only. What the reviewer says when it takes the trigger for something other than a review request, such as a coding task. On a match the loop posts the trigger once more in the same round, with no focus; a second match aborts with reason=trigger-misread. Anchor each pattern at the start and match the fixed part of the message."
     },
     "severityLevels": {
       "type": "array",

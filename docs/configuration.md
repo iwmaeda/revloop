@@ -324,10 +324,10 @@ Reviewers are not configured in this file. Each is a JSON document validated aga
 [`reviewers/`](../reviewers/); pass your own with `--config <path>` on `remote-custom-loop` or
 `local-custom-loop`. The file name is the reviewer's name and must match `^[a-z0-9][a-z0-9-]*$`.
 
-| `kind`                     | Required              | Also takes                                              |
-| -------------------------- | --------------------- | ------------------------------------------------------- |
-| `github-comment` (default) | `botLogin`, `trigger` | `markerTolerated`, `cleanPatterns`, `rateLimitPatterns` |
-| `local-command`            | `invoke`, `command`   | `requiresPr`, `rateLimitPatterns`                       |
+| `kind`                     | Required              | Also takes                                                                 |
+| -------------------------- | --------------------- | -------------------------------------------------------------------------- |
+| `github-comment` (default) | `botLogin`, `trigger` | `markerTolerated`, `cleanPatterns`, `rateLimitPatterns`, `misreadPatterns` |
+| `local-command`            | `invoke`, `command`   | `requiresPr`, `rateLimitPatterns`                                          |
 
 Both kinds take `displayName`, `severityLevels`, `severityMap`, `expectedLatency` and `status`. A key
 that belongs to the other kind is rejected.
@@ -338,6 +338,7 @@ that belongs to the other kind is rejected.
 | `command`           | The command line, or the skill name. Printed in step 1; a command line is never pre-approved, and a skill stops for confirmation instead, which `--auto` does not suppress |
 | `requiresPr`        | True when the command reads an open pull request and cannot run without one                                                                                                |
 | `rateLimitPatterns` | What the reviewer says when it is out of quota. A match aborts the round and this run does not retry it; a later run does                                                  |
+| `misreadPatterns`   | What the reviewer says when it takes the trigger for something other than a review request. The round posts the trigger once more, with no focus; a second match aborts    |
 
 - Prefer `subprocess`. The reviewer then runs in its own context, and it is the only way to choose
   its model.
@@ -345,6 +346,7 @@ that belongs to the other kind is rejected.
   after convergence. Under `--no-publish` it never publishes.
 - There is no `effort` key. Put any depth argument inside `command`.
 - In `rateLimitPatterns`, match the fixed part of the message, never a reset time or a count.
+- Anchor each `misreadPatterns` entry at the start of the message, as in `cleanPatterns`.
 
 To write one, see [Adding a reviewer](adding-a-reviewer.md).
 
